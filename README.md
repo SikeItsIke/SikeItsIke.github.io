@@ -1,4 +1,4 @@
-# SikeItsIke's gaming website
+# Ike's Android apps
 
 Website: https://sikeitsike.github.io
 
