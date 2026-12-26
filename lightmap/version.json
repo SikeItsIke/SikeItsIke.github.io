@@ -1,8 +1,8 @@
 {
- "code": 2,
- "name": "1.1",
- "url": "https://raw.githubusercontent.com/SikeItsIke/SikeItsIke.github.io/main/apk/LightTheMap-1.1.apk",
- "size": 893701,
- "sha256": "ca04e082db39141db22081c84c3dcd61c2e10a3086ce68876e2a1e8e2a2b6d1a",
- "notes": "Find a street and see how much is lit, a map that faces the way you do, and update checks in Settings."
+ "code": 3,
+ "name": "1.2",
+ "url": "https://raw.githubusercontent.com/SikeItsIke/SikeItsIke.github.io/main/apk/LightTheMap-1.2.apk",
+ "size": 902109,
+ "sha256": "c6cc5bd5e3335e832dd618c8dc954d1ef3775e48a88479bf38be3f6fe5ec07c7",
+ "notes": "Loops light up their whole middle, walks planned through dark streets, progress, search filters and places, more options, and updates by itself."
 }
