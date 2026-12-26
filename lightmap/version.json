@@ -1,8 +1,8 @@
 {
- "code": 3,
- "name": "1.2",
- "url": "https://raw.githubusercontent.com/SikeItsIke/SikeItsIke.github.io/main/apk/LightTheMap-1.2.apk",
- "size": 902109,
- "sha256": "c6cc5bd5e3335e832dd618c8dc954d1ef3775e48a88479bf38be3f6fe5ec07c7",
- "notes": "Loops light up their whole middle, walks planned through dark streets, progress, search filters and places, more options, and updates by itself."
+ "code": 4,
+ "name": "1.3",
+ "url": "https://raw.githubusercontent.com/SikeItsIke/SikeItsIke.github.io/main/apk/LightTheMap-1.3.apk",
+ "size": 904121,
+ "sha256": "3e7c39cb689403af8748f5c52d7d3b293997d80c4dce104b7b28e82f64aa6210",
+ "notes": "Levels, glows you unlock, loops that flood with light, and big moments as you go. Planned walks are gone."
 }
