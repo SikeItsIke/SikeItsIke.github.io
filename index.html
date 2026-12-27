@@ -201,10 +201,10 @@ fetch('lightmap/version.json',{cache:'no-cache'}).then(r=>r.json()).then(j=>{con
 </style><div class="band"><div class="in"><div>
 <img class="ic" src="bible/icon.png" alt="" width="76" height="76">
 <h2>Holy Bible</h2>
-<p class="lead">The whole Bible in your pocket. Find any verse in a second and highlight the ones that speak to you.</p>
-<ul><li>66 books</li><li>6 translations</li><li>5 highlight colors</li><li>Works offline</li></ul>
-<div class="get"><a class="btn w" href="apk/HolyBible-1.1.apk">Download Holy Bible</a><span>8.1 MB<br>Works on Android only</span></div>
-</div><div class="phone" id="bph"><video id="bv" muted loop playsinline preload="metadata" poster="bphone.jpg" src="bphone.mp4" aria-label="Looking up John 3:16 and highlighting verses in yellow, green and pink"></video></div></div></div>
+<p class="lead">The whole Bible in your pocket. Find any verse in a second, highlight it with one tap, and tap the page to read full screen.</p>
+<ul><li>66 books</li><li>6 translations</li><li>One-tap highlights</li><li>Works offline</li></ul>
+<div class="get"><a class="btn w" href="apk/HolyBible-1.2.apk">Download Holy Bible</a><span>8.5 MB<br>Works on Android only</span></div>
+</div><div class="phone" id="bph"><video id="bv" muted loop playsinline preload="metadata" poster="bphone.jpg" src="bphone.mp4" aria-label="Looking up John 3:16, highlighting verses and switching to full-screen reading"></video></div></div></div>
 <div class="wave" aria-hidden="true" style="color:#0d1438"><svg class="w2" viewBox="0 0 2000 120" preserveAspectRatio="none"><path fill="currentColor" d="M0 60C150 0 350 0 500 60S850 120 1000 60 1350 0 1500 60 1850 120 2000 60V121H0Z"/></svg><svg class="w1" viewBox="0 0 2000 120" preserveAspectRatio="none"><path fill="currentColor" d="M0 60C150 0 350 0 500 60S850 120 1000 60 1350 0 1500 60 1850 120 2000 60V121H0Z"/></svg></div></section>
 <script>{const v=document.getElementById('bv');let on=!matchMedia('(prefers-reduced-motion:reduce)').matches,see=false;
 const go=()=>on&&see?v.play().catch(()=>{}):v.pause();
