@@ -256,7 +256,8 @@ public class MainActivity extends Activity {
                             List<Address> a = g.getFromLocationName(text, 5, Math.max(-90, y - .5), Math.max(-180, x - .5), Math.min(90, y + .5), Math.min(180, x + .5));
                             if (a != null) found.addAll(a);
                         }
-                        if (found.isEmpty()) { List<Address> a = g.getFromLocationName(text, 5); if (a != null) found.addAll(a); }
+                        if (found.isEmpty()) { List<Address> a = g.getFromLocationName(text, 5, 15, -179.9, 72, -64);
+                            if (a == null || a.isEmpty()) a = g.getFromLocationName(text, 5); if (a != null) found.addAll(a); }
                     }
                 } catch (IOException | RuntimeException ignored) { }
                 answer(id, found);
@@ -277,6 +278,9 @@ public class MainActivity extends Activity {
             JSONArray out = new JSONArray();
             if (found != null) for (Address a : found) {
                 if (!a.hasLatitude() || !a.hasLongitude()) continue;
+                // The app covers the United States only.
+                String land = a.getCountryCode();
+                if (land != null && !land.equals("US") && !land.equals("PR") && !land.equals("VI")) continue;
                 String line = a.getMaxAddressLineIndex() >= 0 ? a.getAddressLine(0) : a.getFeatureName();
                 if (line == null) continue;
                 int c = line.indexOf(',');

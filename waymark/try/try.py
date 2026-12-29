@@ -33,7 +33,7 @@ if not sh(f'shell pidof {P}').strip():
     shot('dead');print('DEAD');print(sh('logcat -b crash -d').decode('utf8','ignore')[-9000:]);open('o/log.txt','w').write(sh('logcat -d').decode('utf8','ignore')[-400000:]);raise SystemExit
 sh('emu geo fix -76.3056 40.0380');time.sleep(12);shot('map');print(words()[:400])
 tap('Search here');sh('shell input text "2126%slincoln%shighway%seast%slancaster"');time.sleep(9);shot('search-online');print(words()[:600]);tap('Lancaster, PA 17602',True);time.sleep(3);tap('Directions');time.sleep(8);shot('online-route');print(words()[:500]);tap('Back');time.sleep(2);tap('Close');time.sleep(2)
-tap('Downloads');shot('downloads');tap('Download a map');time.sleep(15);shot('pick');print(words()[:500]);tap('Download this area');
+tap('Downloads');shot('downloads');tap('Download a map');time.sleep(12);shot('pick');print(words()[:500]);tap('Type a state or city');sh('shell input text "lititz"');time.sleep(7);shot('type');print(words()[:300]);tap('Lititz Pennsylvania',True);time.sleep(8);shot('city');print(words()[:400]);tap('Download');
 for i in range(60):
     w=words()
     if i%5==0:print(i,w[:400])
@@ -46,7 +46,7 @@ tap('Map');time.sleep(4);shot('offline-map');tap('Search here');sh('shell input 
 tap('2126 Lincoln Highway East',True);time.sleep(4);shot('offline-place');tap('Directions');time.sleep(8);shot('offline-route');print(words()[:500]);tap('Start');time.sleep(6);shot('drive');print(words()[:300])
 tap('End');sh('shell input keyevent 4');time.sleep(2);sh('shell input keyevent 4');tap('Downloads');tap('Delete');tap('Yes, delete it');time.sleep(3);shot('deleted');print(words()[:300]);print(sh(f'shell run-as {P} ls -la files/maps').decode())
 sh('shell cmd connectivity airplane-mode disable');time.sleep(12)
-tap('Download a map');time.sleep(8);sh('shell input tap 540 900');time.sleep(8);shot('state');print(words()[:400]);tap('Download all of Pennsylvania')
+tap('Download a map');time.sleep(10);shot('state');print(words()[:400]);tap('Download')
 for i in range(80):
     w=words()
     if i%6==0:print(i,w[100:400])
