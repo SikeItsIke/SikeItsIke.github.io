@@ -1,11 +1,11 @@
 """Packs OpenStreetMap roads and places plus US Census address ranges for one state into
-roads.bin (for directions) and search.db (for search). Usage: build.py state.osm.pbf tiger_dir out_dir"""
+roads.bin (for directions) and search.db (for search). Usage: build.py state.osm.pbf tiger_dir out_dir "Pennsylvania" pa"""
 import sys, os, re, glob, math, struct, sqlite3, time, zipfile, io, json
 from array import array
 from collections import defaultdict, Counter
 import numpy as np, osmium, shapefile
 from scipy.spatial import cKDTree
-PBF, TIGER, OUT = sys.argv[1:4]
+PBF, TIGER, OUT, STATE, CODE = sys.argv[1:6]
 T0 = time.time()
 def log(*a): print(f'[{time.time()-T0:6.0f}s]', *a, flush=True)
 
@@ -232,7 +232,7 @@ seen = set()
 for p, z in zip(places, pz):
     w = PW.get(p[1], 1)*10 + (min(9, int(math.log10(p[4]+1)*1.6)) if p[4] else 0); k = (p[0], round(p[2], 2), round(p[3], 2))
     if k in seen or p[1] in ('farm', 'isolated_dwelling', 'plot', 'island', 'islet'): continue
-    seen.add(k); rows.append((w+60, p[0], 'town' if w >= 40 else 'area', 'Pennsylvania', p[2], p[3], norm(p[0]) + ' pa pennsylvania ' + z, ''))
+    seen.add(k); rows.append((w+60, p[0], 'town' if w >= 40 else 'area', STATE, p[2], p[3], norm(p[0]) + f' {CODE} {norm(STATE)} ' + z, ''))
 oz = zipat([(p[6], p[7]) for p in pois])
 for p, z in zip(pois, oz):
     c = p[5] or city.get(z, ''); sub = ', '.join(q for q in (p[4], c) if q); k = (norm(p[0]), round(p[6], 3), round(p[7], 3))
@@ -267,7 +267,7 @@ nz = zipat([(a[1], a[2]) for a in named])
 for (n, x, y), z in zip(named, nz): q = street(n, z); q['n'][n] += 1; q['p'].append((x, y))
 for (k, z), s in st.items():
     pts = s['p'] or list(s['a'].values()); m = pts[len(pts)//2]; nm = s['n'].most_common(1)[0][0] if s['n'] else title(k)
-    c = city.get(z, ''); rows.append((3, nm, 'street', f'{c}, PA {z}'.strip(', '), m[0], m[1], f'{k} {norm(c)} {z} pa pennsylvania', s))
+    c = city.get(z, ''); rows.append((3, nm, 'street', f'{c}, {CODE.upper()} {z}'.strip(', '), m[0], m[1], f'{k} {norm(c)} {z} {CODE} {norm(STATE)}', s))
 rows.sort(key=lambda r: -r[0])
 log(len(rows), 'searchable things,', len(st), 'streets')
 na = nr = 0

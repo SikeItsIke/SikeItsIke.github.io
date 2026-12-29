@@ -1,5 +1,6 @@
-name: Waymark map pack (Pennsylvania)
-# Packs the whole state into files the Waymark app downloads once. Sources: OpenStreetMap (Geofabrik) and US Census TIGER/Line.
+name: Waymark map packs
+# Packs each state listed in waymark/data/run.txt into files the Waymark app downloads.
+# Sources: OpenStreetMap (Geofabrik extracts) and US Census TIGER/Line address ranges.
 on:
   push:
     branches: [main]
@@ -11,47 +12,71 @@ concurrency:
   group: waymark-map
   cancel-in-progress: true
 jobs:
-  pack:
+  list:
     runs-on: ubuntu-latest
-    timeout-minutes: 150
+    outputs: {states: '${{ steps.a.outputs.states }}'}
+    steps:
+      - uses: actions/checkout@v5
+      - id: a
+        run: |
+          R=$(cat waymark/data/run.txt); [ "$R" = all ] && R=$(cut -d' ' -f1 waymark/data/states.txt)
+          echo "states=$(for s in $R; do grep "^$s " waymark/data/states.txt; done | jq -Rsc 'split("\n")|map(select(.!="")|split(" ")|{code:.[0],fips:.[1],geo:.[2],name:.[3]})')" >> $GITHUB_OUTPUT
+          gh release view waymark-maps >/dev/null 2>&1 || gh release create waymark-maps --prerelease --title "Waymark map packs" --notes "Map files the Waymark app downloads. Data © OpenStreetMap contributors (ODbL), OpenMapTiles, and US Census Bureau TIGER/Line."
+        env: {GH_TOKEN: '${{ github.token }}'}
+  pack:
+    needs: list
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      max-parallel: 5
+      matrix: {s: '${{ fromJson(needs.list.outputs.states) }}'}
+    env: {GH_TOKEN: '${{ github.token }}', C: '${{ matrix.s.code }}', NAME: '${{ matrix.s.name }}'}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-java@v5
         with: {distribution: temurin, java-version: '21'}
+      - uses: actions/cache@v4
+        with: {path: w/data/sources, key: planetiler-sources-1}
+      - name: Make room
+        run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL; sudo fallocate -l 12G /mnt/sw2 && sudo chmod 600 /mnt/sw2 && sudo mkswap /mnt/sw2 && sudo swapon /mnt/sw2; free -g; df -h /
       - name: Get the map data
         run: |
           mkdir -p w/tiger w/out && cd w
-          curl -fsSL -o pa.osm.pbf https://download.geofabrik.de/north-america/us/pennsylvania-latest.osm.pbf
-          curl -fsSL -o pa.poly https://download.geofabrik.de/north-america/us/pennsylvania.poly
-          curl -fsSL -o planetiler.jar https://github.com/onthegomap/planetiler/releases/latest/download/planetiler.jar
-          for y in 2026 2025 2024; do if curl -fsSL "https://www2.census.gov/geo/tiger/TIGER$y/ADDRFEAT/" -o idx.html; then break; fi; done
-          echo "Census year $y"; grep -oE "tl_${y}_42[0-9]{3}_addrfeat.zip" idx.html | sort -u > list; wc -l list
-          while read f; do curl -fsSL --retry 5 --retry-delay 5 -o "tiger/$f" "https://www2.census.gov/geo/tiger/TIGER$y/ADDRFEAT/$f"; done < list
-          ls -la . | head -20; ls tiger | wc -l
+          curl -fsSL --retry 5 -o s.osm.pbf https://download.geofabrik.de/north-america/us/${{ matrix.s.geo }}-latest.osm.pbf
+          curl -fsSL --retry 5 -o planetiler.jar https://github.com/onthegomap/planetiler/releases/latest/download/planetiler.jar
+          for y in 2026 2025 2024; do curl -fsSL --retry 3 "https://www2.census.gov/geo/tiger/TIGER$y/ADDRFEAT/" -o idx.html && grep -qE "tl_${y}_${{ matrix.s.fips }}[0-9]{3}_addrfeat.zip" idx.html && break; done
+          grep -oE "tl_${y}_${{ matrix.s.fips }}[0-9]{3}_addrfeat.zip" idx.html | sort -u > list; echo "Census $y: $(wc -l < list) counties" | tee log.txt
+          while read f; do curl -fsSL --retry 8 --retry-delay 6 --retry-all-errors -o "tiger/$f" "https://www2.census.gov/geo/tiger/TIGER$y/ADDRFEAT/$f"; done < list
+          ls -la | tee -a log.txt
       - name: Roads and search
         run: |
+          set -o pipefail
           pip install -q osmium pyshp scipy numpy
-          python waymark/data/build.py w/pa.osm.pbf w/tiger w/out
+          /usr/bin/time -v python waymark/data/build.py w/s.osm.pbf w/tiger w/out "${NAME//_/ }" $C 2>&1 | tee -a w/log.txt
       - name: Map tiles
         run: |
-          cd w && java -Xmx9g -jar planetiler.jar --osm-path=pa.osm.pbf --download --area=pennsylvania --languages=en --output=out/tiles.mbtiles --force > planetiler.log 2>&1 || (tail -40 planetiler.log; exit 1)
-          tail -15 planetiler.log; ls -la out
+          cd w && java -Xmx9g -jar planetiler.jar --osm-path=s.osm.pbf --download --area=${{ matrix.s.geo }} --languages=en --output=out/tiles.pmtiles --force > planetiler.log 2>&1 || (tail -60 planetiler.log >> log.txt; exit 1)
+          tail -12 planetiler.log >> log.txt
       - name: Publish
-        env: {GH_TOKEN: '${{ github.token }}'}
         run: |
-          cd w/out && cp ../pa.poly . && gzip -9 -k roads.bin && gzip -6 -k search.db
-          python3 - <<'P'
-          import json,os,hashlib,datetime
-          def h(f):
-              m=hashlib.sha256()
-              with open(f,'rb') as r:
-                  while b:=r.read(1<<20): m.update(b)
-              return m.hexdigest()
-          b='https://github.com/SikeItsIke/SikeItsIke.github.io/releases/download/waymark-pa/'
-          pts=[[round(float(v),4) for v in l.split()] for l in open('pa.poly') if len(l.split())==2 and l.startswith(' ')]
-          json.dump({'id':'pa','name':'Pennsylvania','date':datetime.date.today().isoformat(),'poly':pts,'files':[
-            {'n':n,'url':b+g,'size':os.path.getsize(g),'full':os.path.getsize(n),'sha256':h(g),'gz':g!=n} for n,g in (('tiles.mbtiles','tiles.mbtiles'),('search.db','search.db.gz'),('roads.bin','roads.bin.gz'))]},open('pa.json','w'))
-          P
-          ls -la; cut -c1-300 pa.json
-          gh release view waymark-pa >/dev/null 2>&1 || gh release create waymark-pa --prerelease --title "Waymark: Pennsylvania map" --notes "Map files the Waymark app downloads. Data © OpenStreetMap contributors (ODbL), OpenMapTiles, and US Census Bureau TIGER/Line."
-          gh release upload waymark-pa tiles.mbtiles search.db.gz roads.bin.gz pa.json --clobber
+          cd w/out && gzip -9 -k roads.bin && gzip -6 -k search.db && python3 ../../waymark/data/index.py $C "${NAME//_/ }" && ls -la | tee -a ../log.txt
+          mv tiles.pmtiles $C.tiles; mv search.db.gz $C.search.gz; mv roads.bin.gz $C.roads.gz
+          for i in 1 2 3; do gh release upload waymark-maps $C.tiles $C.search.gz $C.roads.gz $C.json --clobber && break; sleep 20; done
+      - name: Leave notes and a test piece on the waymark-test branch
+        if: always()
+        run: |
+          mkdir -p t && cp w/log.txt t/ || true
+          if [ "$C" = pa ] && [ -f w/out/pa.roads.gz ]; then
+            sudo apt-get install -qq osmium-tool >/dev/null; osmium extract -q -b -76.55,39.85,-75.95,40.25 w/s.osm.pbf -o w/t.osm.pbf
+            (cd w && java -Xmx6g -jar planetiler.jar --osm-path=t.osm.pbf --area=pennsylvania --bounds=-76.55,39.85,-75.95,40.25 --languages=en --output=t.pmtiles --force > /dev/null 2>&1) || true
+            split -b 90M w/out/pa.roads.gz t/roads.gz.; split -b 90M w/out/pa.search.gz t/search.gz.; cp w/t.pmtiles w/out/pa.json t/ || true
+          fi
+          cd t && git init -q -b waymark-test-$C && git add -A && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm test && git push -qf https://x-access-token:$GH_TOKEN@github.com/${{ github.repository }} waymark-test-$C
+  index:
+    needs: pack
+    if: always()
+    runs-on: ubuntu-latest
+    env: {GH_TOKEN: '${{ github.token }}'}
+    steps:
+      - run: mkdir j && cd j && gh release download waymark-maps -R ${{ github.repository }} -p '??.json' && jq -s '{states:.}' ??.json > index.json && gh release upload waymark-maps index.json --clobber -R ${{ github.repository }} && jq -c '.states[]|[.id,.tiles.size,.search.size,.roads.size]' index.json
