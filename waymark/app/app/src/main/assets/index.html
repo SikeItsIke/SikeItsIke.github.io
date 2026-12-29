@@ -412,7 +412,7 @@ function join(...ls){const o=[];for(const l of ls)for(const p of l){if(!p.p)cont
 let hunt=0;
 async function lookup(q,show){
   const my=++hunt,num=/^\s*\d+\s+\S/.test(q),mine=[...saves,...recent].filter(s=>(s.n+" "+s.a).toLowerCase().includes(q.toLowerCase().trim())).slice(0,3).map(s=>({...s,own:1}));
-  const loc=localFind(q);let a=[],b=[];const put=done=>{if(my!==hunt)return;const good=loc.filter(l=>!l.miss),weak=loc.filter(l=>l.miss);show([...mine,...join(...(num?[b.filter(x=>x.x),good,a,b]:[good,a,b]),weak)],done)};
+  const loc=localFind(q);let a=[],b=[];const put=done=>{if(my!==hunt)return;const lq=q.toLowerCase().trim(),town=p=>p.k==="town"&&(lq===p.n.toLowerCase()||lq.startsWith(p.n.toLowerCase()+" ")||lq.startsWith(p.n.toLowerCase()+","))?0:1;a.sort((x,y)=>town(x)-town(y));const good=loc.filter(l=>!l.miss),weak=loc.filter(l=>l.miss);show([...mine,...join(...(num?[b.filter(x=>x.x),good,a,b]:[good,a,b]),weak)],done)};
   put(!online());if(!online())return;
   await Promise.all([photon(q,ref()).then(r=>{a=r;put(false)}).catch(()=>{}),Promise.race([ask("geocode",q,!q.includes(",")),wait(9000).then(()=>[])]).then(r=>{b=r.map(x=>({...x,a:x.a.replace(/, (USA|United States)$/,"")}));put(false)})]);
   put(true);
