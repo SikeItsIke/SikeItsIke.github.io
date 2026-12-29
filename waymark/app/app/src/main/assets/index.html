@@ -501,7 +501,7 @@ async function plan(){
   if(a&&!inUS(a)||b&&!inUS(b)){t.err="Waymark only covers the United States.";draw();return}
   if(!a||!b){t.wantMe=true;t.err=geo==="denied"||geo==="off"?"Your location is off. Turn it on, or pick a starting place.":"Finding your location…";draw();return}
   try{const r=await getRoutes(a,b);if(my!==planN||trip!==t)return;t.routes=r.routes;t.pick=r.pick}catch(e){if(my!==planN||trip!==t)return;t.err=e.message}
-  draw();drawRoute();if(t.routes)fit(t.routes[t.pick].line);
+  draw();drawRoute();if(t.routes){fit(t.routes[t.pick].line);if(t.from.me)ahead(0,t.routes[t.pick])};
 }
 function fit(l){const b=new maplibregl.LngLatBounds;for(let i=0;i<l.length;i+=Math.max(1,l.length>>8))b.extend(l[i]);b.extend(l[l.length-1]);const sh=$(".sheet");map.fitBounds(b,{padding:{top:180,bottom:Math.min((sh?sh.offsetHeight:260)+30,stage.offsetHeight-260),left:40,right:40},maxZoom:16,bearing:0,pitch:0,duration:700})}
 function drawRoute(){if(!loaded)return;const r=trip&&trip.routes;map.getSource("way").setData(r?line(r[trip.pick].line):EMPTY);map.getSource("alt").setData(r&&mode==="trip"?{type:"FeatureCollection",features:r.map((x,i)=>i===trip.pick?null:{...line(x.line),properties:{i}}).filter(Boolean)}:EMPTY)}
@@ -510,7 +510,7 @@ const bounds=()=>{map.setMinZoom(2.5);map.setMaxBounds(US_BOX)};
 const endTrip=()=>{bounds();const to=trip&&trip.to;trip=null;planN++;mode="map";drawRoute();if(to&&!to.me)showPlace(to,false);else{setPin(null);draw()}};
 // ---------- driving along
 let run=null;
-function begin(){const r=trip.routes[trip.pick];if(!me){toast("Waiting for your location");return}mode="go";follow=true;run={r,i:0,off:0,said:{},cum:0};meEl.classList.add("nav");map.setLayoutProperty("poi","visibility","none");App.keepAwake(true);draw();drawRoute();ahead(0);say(r.steps[0].t+".",0);drive()}
+function begin(){const r=trip.routes[trip.pick];if(!me){toast("Waiting for your location");return}mode="go";follow=true;run={r,i:0,off:0,said:{},cum:0};meEl.classList.add("nav");map.setLayoutProperty("poi","visibility","none");App.keepAwake(true);draw();drawRoute();ahead(0);if(opt.voice)App.say(Nav.speech(r.steps[0].t+"."),true);drive()}
 const say=(t,ready)=>{if(opt.voice)App.say(ready?t:Nav.speech(t),false)};
 function stop(done){App.keepAwake(false);if(!done)App.hush();cancelAnimationFrame(anim);meEl.classList.remove("nav");map.setLayoutProperty("poi","visibility","visible");run=null;map.setPadding({top:0,bottom:0,left:0,right:0});if(done)map.easeTo({pitch:0,bearing:0,duration:500});shown&&(shown.dir=null);if(done){bounds();trip=null;mode="map";setPin(null);drawRoute();draw()}else{mode="trip";draw();drawRoute();if(trip.routes)fit(trip.routes[trip.pick].line)}turnMe()}
 function drive(){
@@ -527,7 +527,7 @@ function drive(){
   if(g.off>=4&&!g.busy&&Date.now()-(g.again||0)>9000)reroute();
 }
 /** Has the next few turns spoken into memory before they are needed. */
-function ahead(k){const r=run.r,l=[];if(!k)l.push(Nav.speech(r.steps[0].t+"."));for(let i=k+1;i<k+4;i++){const x=Nav.lines(r,i,opt.mode);if(x){if(x.soon)l.push(x.soon);if(x.now)l.push(x.now)}}if(!r.offline||1)l.push("You've arrived.");try{App.prepare(JSON.stringify(opt.voice?l:[]))}catch{}}
+function ahead(k,r=run.r){const l=[];if(!k)l.push(Nav.speech(r.steps[0].t+"."));for(let i=k+1;i<k+4;i++){const x=Nav.lines(r,i,opt.mode);if(x){if(x.soon)l.push(x.soon);if(x.now)l.push(x.now)}}l.push("You've arrived.");try{App.prepare(JSON.stringify(opt.voice?l:[]))}catch{}}
 function voice(st,v){
   const g=run,k=st.k+1,x=Nav.lines(g.r,k,opt.mode),s=g.said[k]||(g.said[k]={});if(!x)return;
   const now=Math.max(v,opt.mode?1.4:7)*7+25;
