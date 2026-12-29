@@ -14,3 +14,4 @@ jobs:
         with: {api-level: 34, target: google_apis, arch: x86_64, profile: pixel_6, ram-size: 4096M, emulator-options: '-no-window -gpu swiftshader_indirect -noaudio -no-boot-anim', script: 'python3 -u waymark/try/update.py 2>&1 | tee run.txt'}
       - if: always()
         run: mkdir -p o && cp run.txt o/; cd o && git init -q -b waymark-try && git add -A && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm try && git push -qf https://x-access-token:${{ github.token }}@github.com/${{ github.repository }} waymark-try
+# checks that an installed copy brings itself up to date
