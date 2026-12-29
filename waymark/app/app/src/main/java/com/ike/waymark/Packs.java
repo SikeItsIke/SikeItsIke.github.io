@@ -252,6 +252,9 @@ final class Packs {
     private synchronized void go() {
         tell(true);
         if (worker != null) return;
+        boolean any = false;
+        synchronized (items) { for (JSONObject o : items) any |= "waiting".equals(o.optString("status")); }
+        if (!any) return;
         worker = new Thread(this::work, "maps");
         worker.start();
         try { app.startForegroundService(new Intent(app, DownloadService.class)); } catch (RuntimeException ignored) { }
@@ -293,7 +296,7 @@ final class Packs {
             if (!still) { drop(next); sweep(); }
             tell(true);
         }
-        app.stopService(new Intent(app, DownloadService.class));
+        // The service sees that nothing is left and stops itself. Stopping it from here can come too early for Android.
         tell(true);
     }
 
