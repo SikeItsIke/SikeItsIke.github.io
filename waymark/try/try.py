@@ -11,18 +11,24 @@ def ui():
     for m in re.finditer(r'<node [^>]*>',x):
         a=dict(re.findall(r'([\w-]+)="([^"]*)"',m[0]));b=list(map(int,re.findall(r'-?\d+',a.get('bounds','0 0 0 0'))));t=html.unescape(a.get('text') or a.get('content-desc') or '')
         if t:o.append((t.strip(),(b[0]+b[2])//2,(b[1]+b[3])//2))
+    if any("isn't responding" in t for t,_,_ in o):
+        for t,x,y in o:
+            if t=='Wait':sh(f'shell input tap {x} {y}');print('(launcher dialog closed)');time.sleep(4);return ui()
     return o
+miss=0
 def words():return ' | '.join(t for t,_,_ in ui())
 def tap(t,part=False,tries=8):
     for _ in range(tries):
         for w,x,y in ui():
             if w==t or part and t in w:sh(f'shell input tap {x} {y}');print('tap',w);time.sleep(2);return True
         time.sleep(2)
+    global miss;miss+=1;shot('missing')
+    if miss>2:raise SystemExit('gave up')
     print('NO',t,'IN',words()[:500]);return False
 P='com.ike.waymark'
 print(sh('install -r app.apk',300));sh(f'shell pm grant {P} android.permission.ACCESS_FINE_LOCATION');sh(f'shell pm grant {P} android.permission.ACCESS_COARSE_LOCATION');sh(f'shell pm grant {P} android.permission.POST_NOTIFICATIONS')
 for _ in range(3):sh('emu geo fix -76.3055 40.0379')
-sh('logcat -c');print(sh(f'shell am start -n {P}/.MainActivity').decode());time.sleep(25)
+sh('shell settings put global hide_error_dialogs 1');sh('shell am force-stop com.google.android.apps.nexuslauncher');time.sleep(20);sh('logcat -c');print(sh(f'shell am start -n {P}/.MainActivity').decode());time.sleep(25)
 if not sh(f'shell pidof {P}').strip():
     shot('dead');print('DEAD');print(sh('logcat -b crash -d').decode('utf8','ignore')[-9000:]);open('o/log.txt','w').write(sh('logcat -d').decode('utf8','ignore')[-400000:]);raise SystemExit
 sh('emu geo fix -76.3056 40.0380');time.sleep(12);shot('map');print(words()[:400])
