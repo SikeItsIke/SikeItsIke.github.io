@@ -519,7 +519,10 @@ const say=(t,ready)=>{if(opt.voice)App.say(ready?t:Nav.speech(t),false)};
 function stop(done){App.keepAwake(false);if(!done)App.hush();cancelAnimationFrame(anim);meEl.classList.remove("nav");map.setLayoutProperty("poi","visibility","visible");run=null;map.setPadding({top:0,bottom:0,left:0,right:0});if(done)map.easeTo({pitch:0,bearing:0,duration:500});shown&&(shown.dir=null);if(done){bounds();trip=null;mode="map";setPin(null);drawRoute();draw()}else{mode="trip";draw();drawRoute();if(trip.routes)fit(trip.routes[trip.pick].line)}turnMe()}
 function drive(){
   const g=run,r=g.r,s=Nav.place(r,me.p,g.i,course);if(!s)return;
-  const lost=s.off>Math.max(opt.mode?35:45,Math.min(me.acc,50)*1.3),v=me.v||0;
+  const lim=Math.max(opt.mode?35:45,Math.min(me.acc,50)*1.3),v=me.v||0;
+  // Starting in a parking lot or a long driveway is not going wrong. Only getting farther from the road is.
+  if(g.away==null)g.away=s.off>lim?s.off:0;if(s.off<=lim)g.away=0;else if(g.away)g.away=Math.min(g.away,s.off);
+  const lost=s.off>(g.away?Math.max(lim,g.away+25):lim);
   // Going the opposite way along the route: the phone says so, or we are losing ground.
   const opp=course!=null&&Math.abs((course-s.dir+540)%360-180)>115;
   if(!lost)g.best=Math.max(g.best??s.at,s.at);
