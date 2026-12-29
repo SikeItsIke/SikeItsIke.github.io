@@ -1,0 +1,22 @@
+HTTP/2 200 
+date: Tue, 29 Dec 2026 02:36:41 GMT
+content-type: application/vnd.mapbox-vector-tile
+server: cloudflare
+report-to: {"group":"cf-nel","max_age":604800,"endpoints":[{"url":"https://a.nel.cloudflare.com/report/v4?s=D9bkK43FWXJjS45SYpXO24BKiz%2FMx6wqapCuGLjUgRS5XsQOAxcHrRLf0sEY7%2BUNCxTUl2W9JBIYi2w91jVgwpKHfh0q2pRcGObjHtVCPVhwvkTdnODyeZqUPNCFBEu4BVzdQcE7Ag%3D%3D"}]}
+last-modified: Sun, 27 Dec 2026 13:36:32 GMT
+nel: {"report_to":"cf-nel","success_fraction":0.0,"max_age":604800}
+expires: Thu, 25 Dec 2036 20:17:44 GMT
+cache-control: max-age=315360000
+cache-control: public
+etag: W/"6b311460-2c8dc"
+access-control-allow-origin: *
+x-robots-tag: noindex, nofollow
+strict-transport-security: max-age=15552000; includeSubDomains; preload
+x-ofm-debug: specific PBF planet 20261227_080001_pt
+x-content-type-options: nosniff
+vary: accept-encoding
+age: 22737
+cf-cache-status: HIT
+cf-ray: a7156b273b0dcd37-SEA
+alt-svc: h3=":443"; ma=86400
+
