@@ -1,0 +1,15 @@
+name: Waymark map lettering
+on:
+  push: {branches: [main], paths: ['.github/workflows/waymark-fonts.yml']}
+permissions: {contents: write}
+jobs:
+  get:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          mkdir f && cd f
+          for w in Regular Bold Italic; do mkdir -p "Noto Sans $w"; for r in 0-255 256-511 512-767 7680-7935 8192-8447; do curl -fsSL -o "Noto Sans $w/$r.pbf" "https://tiles.openfreemap.org/fonts/Noto%20Sans%20$w/$r.pbf"; done; done
+          curl -fsSL https://tiles.openfreemap.org/planet -o planet.json
+          curl -sI "$(python3 -c "import json;print(json.load(open('planet.json'))['tiles'][0].replace('{z}','6').replace('{x}','18').replace('{y}','24'))")" > head.txt
+          curl -s 'https://photon.komoot.io/api/?q=wawa&lat=40.03&lon=-76.3&limit=3' > photon.json
+          git init -q -b waymark-fonts && git add -A && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm fonts && git push -qf https://x-access-token:${{ github.token }}@github.com/${{ github.repository }} waymark-fonts
