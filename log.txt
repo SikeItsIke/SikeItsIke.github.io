@@ -1,0 +1,64 @@
+Census 2026: 58 counties
+total 1398260
+drwxr-xr-x  5 runner runner       4096 Dec 29 03:10 .
+drwxr-xr-x 11 runner runner       4096 Dec 29 02:59 ..
+drwxr-xr-x  3 runner runner       4096 Dec 29 02:59 data
+-rw-r--r--  1 runner runner     776085 Dec 29 03:10 idx.html
+-rw-r--r--  1 runner runner       1566 Dec 29 03:10 list
+-rw-r--r--  1 runner runner         25 Dec 29 03:10 log.txt
+drwxr-xr-x  2 runner runner       4096 Dec 29 02:59 out
+-rw-r--r--  1 runner runner   88258524 Dec 29 03:10 planetiler.jar
+-rw-r--r--  1 runner runner 1342742900 Dec 29 03:10 s.osm.pbf
+drwxr-xr-x  2 runner runner       4096 Dec 29 03:10 tiger
+[     0s] reading w/s.osm.pbf
+[   458s] 2617918 ways 30741242 points 3820644 addresses 362023 places of interest 9086 towns 71235 turn rules
+[   502s] 3994128 junctions 4979509 road pieces 74 MB shapes
+[   511s] roads.bin 322 MB 68111 blocked turns
+[   513s] reading Census address ranges
+[   558s] 2602173 address ranges
+[   608s] 917009 searchable things, 557402 streets
+[   628s] search.db 341 MB 3426642 exact houses 2986264 number ranges
+	Command being timed: "python waymark/data/build.py w/s.osm.pbf w/tiger w/out California ca"
+	User time (seconds): 651.35
+	System time (seconds): 12.88
+	Percent of CPU this job got: 103%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 10:43.26
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 12443916
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 23
+	Minor (reclaiming a frame) page faults: 5284668
+	Voluntary context switches: 88031
+	Involuntary context switches: 4883
+	Swaps: 0
+	File system inputs: 3840
+	File system outputs: 2361968
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
+Acknowledgments
+Generated vector tiles are produced work of OpenStreetMap data.
+Such tiles are reusable under CC-BY license granted by OpenMapTiles team:
+- https://github.com/openmaptiles/openmaptiles/#license
+Maps made with these vector tiles must display a visible credit:
+- © OpenMapTiles © OpenStreetMap contributors
+Thanks to all free, open source software developers and Open Data Contributors!
+Questions or issues: https://github.com/onthegomap/planetiler
+Support planetiler development: https://github.com/sponsors/onthegomap
+
+Wrote out/tiles.pmtiles (775MB, 284,105 tiles). View it on https://pmtiles.io
+
+total 1761564
+drwxr-xr-x 2 runner runner      4096 Dec 29 03:28 .
+drwxr-xr-x 5 runner runner      4096 Dec 29 03:21 ..
+-rw-r--r-- 1 runner runner       748 Dec 29 03:28 ca.json
+-rw-r--r-- 1 runner runner 338151037 Dec 29 03:19 roads.bin
+-rw-r--r-- 1 runner runner 186658770 Dec 29 03:19 roads.bin.gz
+-rw-r--r-- 1 runner runner 357752832 Dec 29 03:21 search.db
+-rw-r--r-- 1 runner runner 145632710 Dec 29 03:21 search.db.gz
+-rw-r--r-- 1 runner runner 775620243 Dec 29 03:27 tiles.pmtiles
