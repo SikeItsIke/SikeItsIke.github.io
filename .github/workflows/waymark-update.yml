@@ -15,3 +15,4 @@ jobs:
       - if: always()
         run: mkdir -p o && cp run.txt o/; cd o && git init -q -b waymark-try && git add -A && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm try && git push -qf https://x-access-token:${{ github.token }}@github.com/${{ github.repository }} waymark-try
 # checks that an installed copy brings itself up to date
+# 1.1 to 1.2
