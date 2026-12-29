@@ -1,0 +1,31 @@
+name: Waymark natural voice
+on:
+  push: {branches: [main], paths: ['.github/workflows/waymark-voice.yml']}
+permissions: {contents: write}
+jobs:
+  pack:
+    runs-on: ubuntu-latest
+    env: {GH_TOKEN: '${{ github.token }}'}
+    steps:
+      - name: Pack the voice with only the English parts
+        run: |
+          curl -fsSL https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/kokoro-int8-en-v0_19.tar.bz2 | tar xj
+          K=kokoro-int8-en-v0_19; E=$K/espeak-ng-data; mkdir -p v/espeak-ng-data
+          cp $K/model.int8.onnx $K/voices.bin $K/tokens.txt $K/LICENSE $K/README.md v/
+          cp -r $E/phondata $E/phonindex $E/phontab $E/intonations $E/en_dict $E/lang $E/voices v/espeak-ng-data/
+          (cd v && zip -qr9 ../voice.zip .)
+          python3 - <<'P'
+          import json,os,hashlib
+          json.dump({'url':'https://github.com/SikeItsIke/SikeItsIke.github.io/releases/download/waymark-voice/voice.zip','size':os.path.getsize('voice.zip'),'full':sum(os.path.getsize(os.path.join(d,f)) for d,_,l in os.walk('v') for f in l),'sha256':hashlib.sha256(open('voice.zip','rb').read()).hexdigest()},open('voice.json','w'))
+          P
+          cat voice.json
+          gh release view waymark-voice -R ${{ github.repository }} >/dev/null 2>&1 || gh release create waymark-voice -R ${{ github.repository }} --prerelease --title "Waymark natural voice" --notes "Kokoro v0.19 (Apache 2.0) by hexgrad, packed for sherpa-onnx, with eSpeak NG data (GPL 3). Sources: https://huggingface.co/hexgrad/Kokoro-82M, https://github.com/k2-fsa/sherpa-onnx, https://github.com/espeak-ng/espeak-ng"
+          gh release upload waymark-voice voice.zip voice.json --clobber -R ${{ github.repository }}
+      - name: Sample routes for testing
+        run: |
+          mkdir r && cd r; o() { curl -fsS "https://router.project-osrm.org/route/v1/driving/$2;$3?overview=false&geometries=polyline6&steps=true&alternatives=2" -o $1.json; sleep 2; }
+          o flpa -82.53,27.33 -76.3055,40.0379; o miasea -80.19,25.77 -122.33,47.6; o nyla -74.006,40.7128 -118.2437,34.0522
+          v() { curl -fsS -X POST https://valhalla1.openstreetmap.de/route -d "$2" -o $1.json; sleep 2; }
+          L='"locations":[{"lat":40.0379,"lon":-76.3055},{"lat":39.9526,"lon":-75.1652}],"costing":"auto","units":"miles"'
+          v v1 "{$L,\"alternates\":2}"; v v2 "{$L,\"costing_options\":{\"auto\":{\"use_distance\":0.8}}}"
+          git init -q -b waymark-routes && git add -A && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm routes && git push -qf https://x-access-token:$GH_TOKEN@github.com/${{ github.repository }} waymark-routes

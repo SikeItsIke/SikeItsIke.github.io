@@ -18,52 +18,181 @@ final class Router {
     static final int DRIVE = 0, WALK = 1, BIKE = 2;
     private static final int CARF = 1, CARB = 2, FOOT = 4, TOLL = 8, ROUND = 16, DEST = 32, BIKEOK = 64;
     private static final double MPD = 0.11132; // metres in a millionth of a degree of latitude
-    private final MappedByteBuffer b;
-    private final int nodes, edges, cells;
-    private final int oNode, oFirst, oAdj, oEdge, oGrid, oCellStart, oCellList, oNameAt, oNames, oGeom;
-    private final HashMap<Integer, int[]> banned = new HashMap<>();
-    private float[] cost;
-    private int[] from;
 
-    // Options of the route being worked out
-    private int mode;
-    private boolean noTolls, noHighways;
+    /** One state's roads. Its pieces and junctions are numbered after those of the states before it. */
+    private static final class Graph {
+        final MappedByteBuffer b;
+        final int nodes, edges, cells, oNode, oFirst, oAdj, oEdge, oGrid, oCellStart, oCellList, oNameAt, oNames, oGeom;
+        int nb, eb;
+        int[] box = {Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE};
 
-    Router(File f) throws IOException {
-        try (RandomAccessFile r = new RandomAccessFile(f, "r")) { b = r.getChannel().map(FileChannel.MapMode.READ_ONLY, 0, r.length()); }
-        b.order(ByteOrder.LITTLE_ENDIAN);
-        if (b.getInt(0) != 0x31524D57) throw new IOException("Not a road file");
-        nodes = b.getInt(4); edges = b.getInt(8);
-        int adj = b.getInt(12), bans = b.getInt(20), list = b.getInt(28), names = b.getInt(32), nameBytes = b.getInt(36);
-        cells = b.getInt(24);
-        oNode = 40; oFirst = oNode + nodes * 8; oAdj = oFirst + (nodes + 1) * 4; oEdge = oAdj + adj * 4;
-        int oBan = oEdge + edges * 28;
-        oGrid = oBan + bans * 8; oCellStart = oGrid + cells * 8; oCellList = oCellStart + (cells + 1) * 4;
-        oNameAt = oCellList + list * 4; oNames = oNameAt + (names + 1) * 4; oGeom = oNames + nameBytes + (-nameBytes & 3);
-        for (int i = 0; i < bans; ) {
-            int d = b.getInt(oBan + i * 8), j = i;
-            while (j < bans && b.getInt(oBan + j * 8) == d) j++;
-            int[] t = new int[j - i];
-            for (int k = i; k < j; k++) t[k - i] = b.getInt(oBan + k * 8 + 4);
-            banned.put(d, t);
-            i = j;
+        Graph(File f, int nodeBase, int edgeBase, HashMap<Integer, int[]> banned) throws IOException {
+            nb = nodeBase; eb = edgeBase;
+            try (RandomAccessFile r = new RandomAccessFile(f, "r")) { b = r.getChannel().map(FileChannel.MapMode.READ_ONLY, 0, r.length()); }
+            b.order(ByteOrder.LITTLE_ENDIAN);
+            if (b.getInt(0) != 0x31524D57) throw new IOException("Not a road file");
+            nodes = b.getInt(4); edges = b.getInt(8);
+            int adj = b.getInt(12), bans = b.getInt(20), list = b.getInt(28), names = b.getInt(32), nameBytes = b.getInt(36);
+            cells = b.getInt(24);
+            oNode = 40; oFirst = oNode + nodes * 8; oAdj = oFirst + (nodes + 1) * 4; oEdge = oAdj + adj * 4;
+            int oBan = oEdge + edges * 28;
+            oGrid = oBan + bans * 8; oCellStart = oGrid + cells * 8; oCellList = oCellStart + (cells + 1) * 4;
+            oNameAt = oCellList + list * 4; oNames = oNameAt + (names + 1) * 4; oGeom = oNames + nameBytes + (-nameBytes & 3);
+            for (int i = 0; i < bans; ) {
+                int d = b.getInt(oBan + i * 8), j = i;
+                while (j < bans && b.getInt(oBan + j * 8) == d) j++;
+                int[] t = new int[j - i];
+                for (int k = i; k < j; k++) t[k - i] = b.getInt(oBan + k * 8 + 4) + eb * 2;
+                banned.put(d + eb * 2, t);
+                i = j;
+            }
         }
     }
 
-    private int nx(int n) { return b.getInt(oNode + n * 8); }
-    private int ny(int n) { return b.getInt(oNode + n * 8 + 4); }
-    private int tail(int d) { return b.getInt(oEdge + (d >> 1) * 28 + ((d & 1) == 0 ? 0 : 4)); }
-    private int head(int d) { return b.getInt(oEdge + (d >> 1) * 28 + ((d & 1) == 0 ? 4 : 0)); }
-    private double len(int e) { return b.getInt(oEdge + e * 28 + 8) / 10.0; }
-    private int kph2(int e) { return b.get(oEdge + e * 28 + 20) & 255; }
-    private int cls(int e) { return b.get(oEdge + e * 28 + 21); }
-    private int flags(int e) { return b.getShort(oEdge + e * 28 + 22) & 0xFFFF; }
-    private int signals(int e) { return b.get(oEdge + e * 28 + 24) & 255; }
+    private final Graph[] graphs;
+    private Graph last;
+    private final HashMap<Integer, int[]> banned = new HashMap<>();
+    /** The same junction in another state's file, where a road crosses the border. */
+    private final HashMap<Integer, int[]> twins = new HashMap<>();
+    private Costs cost;
+
+    // Options of the route being worked out
+    private int mode;
+    private boolean noTolls, noHighways, shortest;
+
+    Router(File... files) throws IOException {
+        graphs = new Graph[files.length];
+        int n = 0, e = 0;
+        for (int i = 0; i < files.length; i++) { graphs[i] = new Graph(files[i], n, e, banned); n += graphs[i].nodes; e += graphs[i].edges; }
+        last = graphs[0];
+        if (graphs.length > 1) join();
+    }
+
+    private void join() {
+        for (Graph g : graphs) for (int i = 0; i < g.nodes; i++) {
+            int x = g.b.getInt(g.oNode + i * 8), y = g.b.getInt(g.oNode + i * 8 + 4);
+            if (x < g.box[0]) g.box[0] = x;
+            if (y < g.box[1]) g.box[1] = y;
+            if (x > g.box[2]) g.box[2] = x;
+            if (y > g.box[3]) g.box[3] = y;
+        }
+        for (int p = 0; p < graphs.length; p++) for (int q = p + 1; q < graphs.length; q++) {
+            Graph a = graphs[p], c = graphs[q];
+            int x1 = Math.max(a.box[0], c.box[0]), y1 = Math.max(a.box[1], c.box[1]), x2 = Math.min(a.box[2], c.box[2]), y2 = Math.min(a.box[3], c.box[3]);
+            if (x1 > x2 || y1 > y2) continue;
+            int m = 0;
+            for (int i = 0; i < a.nodes; i++) if (in(a, i, x1, y1, x2, y2)) m++;
+            int size = Integer.highestOneBit(Math.max(16, m) * 2) * 2;
+            int[] slot = new int[size];
+            for (int i = 0; i < a.nodes; i++) if (in(a, i, x1, y1, x2, y2)) {
+                int h = mix(a.b.getInt(a.oNode + i * 8), a.b.getInt(a.oNode + i * 8 + 4)) & (size - 1);
+                while (slot[h] != 0) h = (h + 1) & (size - 1);
+                slot[h] = i + 1;
+            }
+            for (int i = 0; i < c.nodes; i++) if (in(c, i, x1, y1, x2, y2)) {
+                int x = c.b.getInt(c.oNode + i * 8), y = c.b.getInt(c.oNode + i * 8 + 4), h = mix(x, y) & (size - 1);
+                while (slot[h] != 0) {
+                    int k = slot[h] - 1;
+                    if (a.b.getInt(a.oNode + k * 8) == x && a.b.getInt(a.oNode + k * 8 + 4) == y) { twin(a.nb + k, c.nb + i); twin(c.nb + i, a.nb + k); }
+                    h = (h + 1) & (size - 1);
+                }
+            }
+        }
+    }
+    private static boolean in(Graph g, int i, int x1, int y1, int x2, int y2) {
+        int x = g.b.getInt(g.oNode + i * 8);
+        if (x < x1 || x > x2) return false;
+        int y = g.b.getInt(g.oNode + i * 8 + 4);
+        return y >= y1 && y <= y2;
+    }
+    private static int mix(int x, int y) { int h = x * 0x9E3779B1 ^ y * 0x85EBCA77; return h ^ h >>> 15; }
+    private void twin(int a, int c) {
+        int[] o = twins.get(a);
+        if (o == null) { twins.put(a, new int[]{c}); return; }
+        for (int v : o) if (v == c) return;
+        o = Arrays.copyOf(o, o.length + 1);
+        o[o.length - 1] = c;
+        twins.put(a, o);
+    }
+
+    private Graph ofNode(int n) {
+        Graph g = last;
+        if (n >= g.nb && n < g.nb + g.nodes) return g;
+        for (Graph q : graphs) if (n >= q.nb && n < q.nb + q.nodes) return last = q;
+        throw new IllegalStateException();
+    }
+    private Graph ofEdge(int e) {
+        Graph g = last;
+        if (e >= g.eb && e < g.eb + g.edges) return g;
+        for (Graph q : graphs) if (e >= q.eb && e < q.eb + q.edges) return last = q;
+        throw new IllegalStateException();
+    }
+
+    private int nx(int n) { Graph g = ofNode(n); return g.b.getInt(g.oNode + (n - g.nb) * 8); }
+    private int ny(int n) { Graph g = ofNode(n); return g.b.getInt(g.oNode + (n - g.nb) * 8 + 4); }
+    private int tail(int d) { Graph g = ofEdge(d >> 1); return g.nb + g.b.getInt(g.oEdge + ((d >> 1) - g.eb) * 28 + ((d & 1) == 0 ? 0 : 4)); }
+    private int head(int d) { Graph g = ofEdge(d >> 1); return g.nb + g.b.getInt(g.oEdge + ((d >> 1) - g.eb) * 28 + ((d & 1) == 0 ? 4 : 0)); }
+    private double len(int e) { Graph g = ofEdge(e); return g.b.getInt(g.oEdge + (e - g.eb) * 28 + 8) / 10.0; }
+    private int kph2(int e) { Graph g = ofEdge(e); return g.b.get(g.oEdge + (e - g.eb) * 28 + 20) & 255; }
+    private int cls(int e) { Graph g = ofEdge(e); return g.b.get(g.oEdge + (e - g.eb) * 28 + 21); }
+    private int flags(int e) { Graph g = ofEdge(e); return g.b.getShort(g.oEdge + (e - g.eb) * 28 + 22) & 0xFFFF; }
+    private int signals(int e) { Graph g = ofEdge(e); return g.b.get(g.oEdge + (e - g.eb) * 28 + 24) & 255; }
+
+    /** Every way out of a junction, the ones in a neighbouring state's file too. */
+    private int[] out = new int[64];
+    private int outs(int n) {
+        int c = outs(n, 0);
+        int[] t = twins.isEmpty() ? null : twins.get(n);
+        if (t != null) for (int v : t) c = outs(v, c);
+        return c;
+    }
+    private int outs(int n, int c) {
+        Graph g = ofNode(n);
+        int i = g.b.getInt(g.oFirst + (n - g.nb) * 4), z = g.b.getInt(g.oFirst + (n - g.nb) * 4 + 4);
+        if (c + z - i > out.length) out = Arrays.copyOf(out, (c + z - i) * 2);
+        for (; i < z; i++) out[c++] = g.b.getInt(g.oAdj + i * 4) + g.eb * 2;
+        return c;
+    }
+    /** The same piece of road, whichever file it came from. */
+    private boolean same(int p, int q) {
+        return p == q || !twins.isEmpty() && (int) (len(p >> 1) * 10) == (int) (len(q >> 1) * 10) && nx(head(p)) == nx(head(q)) && ny(head(p)) == ny(head(q));
+    }
+
+    /** What reaching each piece costs and where from. Only pieces looked at take memory. */
+    private static final class Costs {
+        int[] key = new int[1 << 16], from = new int[1 << 16];
+        float[] cost = new float[1 << 16];
+        int n;
+        private int at(int d) {
+            int m = key.length - 1, h = d * 0x9E3779B1;
+            h = (h ^ h >>> 15) & m;
+            while (key[h] != 0 && key[h] != d + 1) h = (h + 1) & m;
+            return h;
+        }
+        float get(int d) { int h = at(d); return key[h] == 0 ? Float.MAX_VALUE : cost[h]; }
+        int from(int d) { int h = at(d); return key[h] == 0 ? -1 : from[h]; }
+        void put(int d, float c, int f) {
+            int h = at(d);
+            if (key[h] == 0) {
+                if (++n > key.length * 0.6) { grow(); h = at(d); }
+                key[h] = d + 1;
+            }
+            cost[h] = c; from[h] = f;
+        }
+        private void grow() {
+            int[] k = key, f = from;
+            float[] c = cost;
+            key = new int[k.length * 2]; from = new int[k.length * 2]; cost = new float[k.length * 2];
+            for (int i = 0; i < k.length; i++) if (k[i] != 0) { int h = at(k[i] - 1); key[h] = k[i]; from[h] = f[i]; cost[h] = c[i]; }
+        }
+    }
 
     private String name(int e) {
-        int i = b.getInt(oEdge + e * 28 + 12), s = b.getInt(oNameAt + i * 4), n = b.getInt(oNameAt + i * 4 + 4) - s;
+        Graph g = ofEdge(e);
+        MappedByteBuffer b = g.b;
+        int i = b.getInt(g.oEdge + (e - g.eb) * 28 + 12), s = b.getInt(g.oNameAt + i * 4), n = b.getInt(g.oNameAt + i * 4 + 4) - s;
         byte[] c = new byte[n];
-        for (int k = 0; k < n; k++) c[k] = b.get(oNames + s + k);
+        for (int k = 0; k < n; k++) c[k] = b.get(g.oNames + s + k);
         return new String(c, StandardCharsets.UTF_8);
     }
 
@@ -85,21 +214,26 @@ final class Router {
 
     /** What the search tries to keep small: time, plus a price on roads the person would rather not use. */
     private double price(int e) {
-        double s = secs(e);
+        double s = shortest ? secs(e) * .45 + len(e) * .025 : secs(e);
         int c = cls(e), f = flags(e);
         if (mode == DRIVE) {
             if (noTolls && (f & TOLL) != 0) s *= 8;
             if (noHighways && (c == 1 || c == 2)) s *= 6;
             if (c == 14) s = s * 1.3 + 4;
+            // Lanes for full cars only
+            if (c == 2 && name(e).contains("HOV")) s = s * 20 + 300;
         } else if (c < 9) s *= mode == BIKE ? 1.5 : 1.25;
         return s;
     }
 
     private int[] shape(int d) {
-        int e = d >> 1, p = oGeom + b.getInt(oEdge + e * 28 + 16), v = 0, s = 0, c;
+        int e = d >> 1;
+        Graph g = ofEdge(e);
+        MappedByteBuffer b = g.b;
+        int p = g.oGeom + b.getInt(g.oEdge + (e - g.eb) * 28 + 16), v = 0, s = 0, c;
         do { c = b.get(p++); v |= (c & 127) << s; s += 7; } while (c < 0);
         int[] o = new int[(v + 2) * 2];
-        int a = b.getInt(oEdge + e * 28), z = b.getInt(oEdge + e * 28 + 4), x = nx(a), y = ny(a);
+        int a = tail(e * 2), z = head(e * 2), x = nx(a), y = ny(a);
         o[0] = x; o[1] = y;
         for (int i = 1; i <= v; i++) {
             for (int k = 0; k < 2; k++) {
@@ -124,8 +258,9 @@ final class Router {
     /** A place on a road: which piece, how far along it (0 to 1), and how far off the road the person is. */
     private static final class Snap { int e, x, y; double t, off; }
 
-    private int cellAt(int cx, int cy) {
-        int lo = 0, hi = cells - 1;
+    private static int cellAt(Graph g, int cx, int cy) {
+        MappedByteBuffer b = g.b;
+        int oGrid = g.oGrid, lo = 0, hi = g.cells - 1;
         while (lo <= hi) {
             int m = (lo + hi) >>> 1, x = b.getInt(oGrid + m * 8), y = b.getInt(oGrid + m * 8 + 4);
             if (x == cx && y == cy) return m;
@@ -140,12 +275,12 @@ final class Router {
         java.util.HashSet<Integer> seen = new java.util.HashSet<>();
         double cos = Math.cos(Math.toRadians(y / 1e6));
         for (int r = 0; r <= 12; r++) {
-            for (int i = -r; i <= r; i++) for (int j = -r; j <= r; j++) {
+            for (Graph w : graphs) for (int i = -r; i <= r; i++) for (int j = -r; j <= r; j++) {
                 if (Math.max(Math.abs(i), Math.abs(j)) != r) continue;
-                int c = cellAt(cx + i, cy + j);
+                int c = cellAt(w, cx + i, cy + j);
                 if (c < 0) continue;
-                for (int k = b.getInt(oCellStart + c * 4), z = b.getInt(oCellStart + c * 4 + 4); k < z; k++) {
-                    int e = b.getInt(oCellList + k * 4);
+                for (int k = w.b.getInt(w.oCellStart + c * 4), z = w.b.getInt(w.oCellStart + c * 4 + 4); k < z; k++) {
+                    int e = w.eb + w.b.getInt(w.oCellList + k * 4);
                     if (!seen.add(e) || !open(e * 2) && !open(e * 2 + 1)) continue;
                     if (mode == DRIVE && (cls(e) == 1 || cls(e) == 2) && r > 0) continue;
                     int[] g = shape(e * 2);
@@ -231,11 +366,12 @@ final class Router {
     private double endCost;
 
     private boolean search(List<Snap> S, List<Snap> T, double face, boolean prune) {
-        if (cost == null) { cost = new float[edges * 2]; from = new int[edges * 2]; }
-        Arrays.fill(cost, Float.MAX_VALUE);
+        cost = new Costs();
         hn = 0;
         Snap g = T.get(0), s0 = S.get(0);
-        double top = mode == DRIVE ? 31 : mode == BIKE ? 4.6 : 1.32, cosG = Math.cos(Math.toRadians(g.y / 1e6)), cosS = Math.cos(Math.toRadians(s0.y / 1e6));
+        double top = mode == DRIVE ? 31 : mode == BIKE ? 4.6 : 1.32;
+        if (shortest) top = 1 / (.45 / top + .025);
+        double cosG = Math.cos(Math.toRadians(g.y / 1e6)), cosS = Math.cos(Math.toRadians(s0.y / 1e6));
         HashMap<Integer, Snap> goal = new HashMap<>();
         for (Snap t : T) goal.put(t.e, t);
         endPiece = -1; endCost = 1e18;
@@ -245,8 +381,8 @@ final class Router {
             double part = k == 0 ? 1 - s.t : s.t, c = price(s.e) * part + (s.off - s0.off) * 1.5;
             if (face >= 0 && mode == DRIVE) { int[] h = shape(d); if (Math.abs(angle(face, facing(h, false))) > 100) c += 45; }
             Snap t = goal.get(s.e);
-            if (t != null && (k == 0 ? t.t >= s.t : t.t <= s.t)) { double e = c - price(s.e) * part + price(s.e) * Math.abs(t.t - s.t); if (e < endCost) { endCost = e; endPiece = d; from[d] = -2; } }
-            if (c < cost[d]) { cost[d] = (float) c; from[d] = -1; push((float) c, d); }
+            if (t != null && (k == 0 ? t.t >= s.t : t.t <= s.t)) { double e = c - price(s.e) * part + price(s.e) * Math.abs(t.t - s.t); if (e < endCost) { endCost = e; endPiece = d; cost.put(d, Float.MAX_VALUE, -2); } }
+            if (c < cost.get(d)) { cost.put(d, (float) c, -1); push((float) c, d); }
         }
         int same = endPiece;
         while (hn > 0) {
@@ -255,11 +391,12 @@ final class Router {
             if (k >= endCost) break;
             int n = head(d);
             double h = Math.hypot((nx(n) - g.x) * cosG, ny(n) - g.y) * MPD / top;
-            if (k > cost[d] + h * 1.001 + 1) continue;
-            int i = b.getInt(oFirst + n * 4), z = b.getInt(oFirst + n * 4 + 4);
-            boolean dead = z - i == 1;
-            for (; i < z; i++) {
-                int q = b.getInt(oAdj + i * 4);
+            float here = cost.get(d);
+            if (k > here + h * 1.001 + 1) continue;
+            int z = outs(n);
+            boolean dead = z == 1;
+            for (int i = 0; i < z; i++) {
+                int q = out[i];
                 if ((q ^ d) == 1 && !dead || !open(q) || isBanned(d, q)) continue;
                 int e = q >> 1, m = head(q);
                 if (prune) {
@@ -267,13 +404,16 @@ final class Router {
                     if (c >= 9 && c != 10) {
                         double far = Math.min(Math.hypot((nx(m) - g.x) * cosG, ny(m) - g.y), Math.hypot((nx(m) - s0.x) * cosS, ny(m) - s0.y)) * MPD;
                         if (far > (c == 9 ? 45000 : 14000)) continue;
+                    } else if (c == 7) {
+                        double far = Math.min(Math.hypot((nx(m) - g.x) * cosG, ny(m) - g.y), Math.hypot((nx(m) - s0.x) * cosS, ny(m) - s0.y)) * MPD;
+                        if (far > 120000) continue;
                     }
                 }
-                double base = cost[d] + turn(d, q) + ((flags(e) & DEST) != 0 && (flags(d >> 1) & DEST) == 0 ? 60 : 0), c = base + price(e);
+                double base = here + turn(d, q) + ((flags(e) & DEST) != 0 && (flags(d >> 1) & DEST) == 0 ? 60 : 0), c = base + price(e);
                 Snap t = goal.get(e);
-                if (t != null) { double w = base + price(e) * ((q & 1) == 0 ? t.t : 1 - t.t) + (t.off - g.off) * 1.5; if (w < endCost) { endCost = w; endPiece = q; from[q] = d; cost[q] = Math.min(cost[q], (float) c); continue; } }
-                if (c < cost[q]) {
-                    cost[q] = (float) c; from[q] = d;
+                if (t != null) { double w = base + price(e) * ((q & 1) == 0 ? t.t : 1 - t.t) + (t.off - g.off) * 1.5; if (w < endCost) { endCost = w; endPiece = q; cost.put(q, Math.min(cost.get(q), (float) c), d); continue; } }
+                if (c < cost.get(q)) {
+                    cost.put(q, (float) c, d);
                     push((float) (c + Math.hypot((nx(m) - g.x) * cosG, ny(m) - g.y) * MPD / top), q);
                 }
             }
@@ -282,8 +422,8 @@ final class Router {
     }
 
     /** The whole answer as JSON, or null when there is no way through. face: compass direction of travel, or -1. */
-    synchronized String route(double lat1, double lon1, double lat2, double lon2, int mode, boolean noTolls, boolean noHighways, double face) {
-        this.mode = mode; this.noTolls = noTolls; this.noHighways = noHighways;
+    synchronized String route(double lat1, double lon1, double lat2, double lon2, int mode, boolean noTolls, boolean noHighways, boolean shortest, double face) {
+        this.mode = mode; this.noTolls = noTolls; this.noHighways = noHighways; this.shortest = shortest;
         int x1 = (int) Math.round(lon1 * 1e6), y1 = (int) Math.round(lat1 * 1e6), x2 = (int) Math.round(lon2 * 1e6), y2 = (int) Math.round(lat2 * 1e6);
         List<Snap> S = snap(x1, y1), T = snap(x2, y2);
         if (S.isEmpty() || T.isEmpty() || S.get(0).off > 8000 || T.get(0).off > 8000) return null;
@@ -293,11 +433,12 @@ final class Router {
         if (!ok) ok = search(S.subList(0, Math.min(30, S.size())), T.subList(0, Math.min(30, T.size())), face, false);
         if (!ok) return null;
         ArrayList<Integer> path = new ArrayList<>();
-        for (int d = endPiece, n = 0; d >= 0 && n < 400000; n++) { path.add(d); int p = from[d]; if (p < 0) break; d = p; }
+        for (int d = endPiece, n = 0; d >= 0 && n < 400000; n++) { path.add(d); int p = cost.from(d); if (p < 0) break; d = p; }
         java.util.Collections.reverse(path);
         Snap s = null, t = null;
         for (Snap q : S) if (q.e == path.get(0) >> 1) { s = q; break; }
         for (Snap q : T) if (q.e == path.get(path.size() - 1) >> 1) { t = q; break; }
+        cost = null;
         return s == null || t == null ? null : tell(path, s, t, x2, y2);
     }
 
@@ -324,8 +465,9 @@ final class Router {
 
     private int choices(int d, int[] pick) {
         int n = head(d), c = 0;
-        for (int i = b.getInt(oFirst + n * 4), z = b.getInt(oFirst + n * 4 + 4); i < z; i++) {
-            int q = b.getInt(oAdj + i * 4);
+        next: for (int i = 0, z = outs(n); i < z; i++) {
+            int q = out[i];
+            if (z > 1 && !twins.isEmpty()) { if (same(d ^ 1, q)) continue; for (int k = 0; k < i; k++) if (same(out[k], q)) continue next; }
             if ((q ^ d) == 1 || !open(q) || mode == DRIVE && cls(q >> 1) == 14 && name(q >> 1).isEmpty()) continue;
             if (c < pick.length) pick[c] = q;
             c++;
@@ -414,7 +556,7 @@ final class Router {
             int j = i, k = 0;
             while (j < P.size() && (flags(P.get(j) >> 1) & ROUND) != 0) {
                 int h = head(P.get(j));
-                for (int u = b.getInt(oFirst + h * 4), z = b.getInt(oFirst + h * 4 + 4); u < z; u++) { int w = b.getInt(oAdj + u * 4); if (open(w) && (flags(w >> 1) & ROUND) == 0) { k++; break; } }
+                for (int u = 0, z = outs(h); u < z; u++) { int w = out[u]; if (open(w) && (flags(w >> 1) & ROUND) == 0) { k++; break; } }
                 j++;
             }
             String on = j < P.size() ? big(name(P.get(j) >> 1), cls(P.get(j) >> 1)) : "";
@@ -425,7 +567,7 @@ final class Router {
         boolean pl = link(pc), ql = link(qc);
         // Which side of the other choice this one is on
         String keep = lr;
-        for (int k = 0; k < Math.min(ways, pick.length); k++) if (pick[k] != q) { double o = angle(facing(G[i], false), facing(shape(pick[k]), false)); if (Math.abs(o) < 90) keep = o > 0 ? "left" : "right"; }
+        for (int k = 0; k < Math.min(ways, pick.length); k++) if (!same(pick[k], q)) { double o = angle(facing(G[i], false), facing(shape(pick[k]), false)); if (Math.abs(o) < 90) keep = o > 0 ? "left" : "right"; }
         if (ql && !pl) {
             String to = c.startsWith(">") ? where(c) : c.isEmpty() ? "" : " onto " + show(c);
             if (pc == 1 || pc == 3 && m < 50) { x.kind = "exit-" + keep; x.text = "Take " + (c.startsWith(">") && !c.startsWith(">|") ? "exit" : "the exit") + to; }

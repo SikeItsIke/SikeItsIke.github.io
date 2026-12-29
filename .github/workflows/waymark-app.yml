@@ -14,11 +14,15 @@ jobs:
       - name: Build
         run: |
           yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses >/dev/null 2>&1 || true
-          cd waymark/app && chmod +x gradlew && ./gradlew assembleRelease --no-daemon 2>&1 | tee ../../log.txt; exit ${PIPESTATUS[0]}
+          mkdir -p waymark/app/app/libs; curl -fsSL --retry 5 -o waymark/app/app/libs/sherpa-onnx.aar https://github.com/k2-fsa/sherpa-onnx/releases/download/v1.13.8/sherpa-onnx-1.13.8.aar
+          echo "633c24321e06b1fe79feafa03ea16cbc0f8a286641e2da3559bac91bdb13bd96  waymark/app/app/libs/sherpa-onnx.aar" | sha256sum -c
+          cd waymark/app && chmod +x gradlew && ./gradlew assembleRelease --no-daemon 2>&1 | tee ../../log.txt; [ ${PIPESTATUS[0]} = 0 ] || exit 1
+          mkdir -p ../../phone && cp app/build/outputs/apk/release/*.apk ../../phone/
+          ./gradlew assembleRelease -Pabi=x86_64 --no-daemon 2>&1 | tail -5; exit ${PIPESTATUS[0]}
       - name: Hand over the unsigned app
         if: always()
         run: |
-          mkdir o && cp log.txt o/; cp waymark/app/app/build/outputs/apk/release/*.apk o/ || true
+          mkdir o && cp log.txt o/; cp phone/*.apk o/ || true
           B=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1); cp $B/lib/apksigner.jar $B/zipalign o/ || true
           cd o && git init -q -b waymark-build && git add -A && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm build && git push -qf https://x-access-token:${{ github.token }}@github.com/${{ github.repository }} waymark-build
       - uses: actions/upload-artifact@v4

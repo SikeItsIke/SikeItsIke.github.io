@@ -14,7 +14,6 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
-import android.speech.tts.TextToSpeech;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
@@ -46,8 +45,7 @@ public class MainActivity extends Activity {
     private Compass compass;
     private Updater updater;
     private Packs packs;
-    private TextToSpeech voice;
-    private boolean voiceOk;
+    private Speaker voice;
     private long checked;
     private Uri link;
     private final ExecutorService routes = Executors.newSingleThreadExecutor();
@@ -80,10 +78,7 @@ public class MainActivity extends Activity {
         });
         compass = new Compass(this, h -> { if (ready) js("window.compass(" + Math.round(h * 10) / 10f + ")"); });
         updater = new Updater(this, web);
-        voice = new TextToSpeech(this, st -> {
-            voiceOk = st == TextToSpeech.SUCCESS;
-            if (voiceOk) try { voice.setLanguage(Locale.US); voice.setAudioAttributes(new android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE).setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH).build()); } catch (RuntimeException ignored) { }
-        });
+        voice = new Speaker(this);
         setContentView(web);
         web.loadUrl("https://" + HOST + "/index.html");
         if (!Loc.allowed(this)) askLocation();
@@ -161,6 +156,12 @@ public class MainActivity extends Activity {
 
     /** Each time the app is opened: carry on with stopped downloads, and look for an update now and then. */
     private void woken() {
+        // The natural voice is a big file, so it comes by itself only over Wi-Fi, and never again once deleted.
+        android.net.ConnectivityManager net = getSystemService(android.net.ConnectivityManager.class);
+        if (Speaker.possible() && !prefs.getBoolean("voiceAsked", false) && net.getActiveNetwork() != null && !net.isActiveNetworkMetered()) {
+            prefs.edit().putBoolean("voiceAsked", true).apply();
+            packs.add("{\"kind\":\"voice\",\"state\":\"\",\"name\":\"the natural voice\"}");
+        }
         packs.resume(null);
         long now = android.os.SystemClock.elapsedRealtime();
         if (checked != 0 && now - checked < 600000) return;
@@ -183,7 +184,7 @@ public class MainActivity extends Activity {
 
     @Override protected void onDestroy() {
         packs.listener = null;
-        voice.shutdown();
+        voice.close();
         routes.shutdownNow();
         web.destroy();
         super.onDestroy();
@@ -229,17 +230,24 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface public String sql(String state, String q, String args) { return packs.query(state, q, args); }
 
-        @JavascriptInterface public void route(int id, String state, double y1, double x1, double y2, double x2, int mode, boolean noTolls, boolean noHighways, double face) {
+        @JavascriptInterface public void route(int id, String states, double y1, double x1, double y2, double x2, int mode, boolean noTolls, boolean noHighways, boolean shortest, double face) {
             routes.execute(() -> {
                 String r = null;
-                try { Router t = packs.router(state); if (t != null) r = t.route(y1, x1, y2, x2, mode, noTolls, noHighways, face); }
+                try { Router t = packs.router(states); if (t != null) r = t.route(y1, x1, y2, x2, mode, noTolls, noHighways, shortest, face); }
                 catch (IOException | RuntimeException | OutOfMemoryError ignored) { }
                 reply("packAnswer", id, r == null ? "null" : r);
             });
         }
 
-        @JavascriptInterface public void say(String text) { if (voiceOk) voice.speak(text, TextToSpeech.QUEUE_FLUSH, null, "w"); }
-        @JavascriptInterface public void hush() { if (voiceOk) voice.stop(); }
+        @JavascriptInterface public void say(String text, boolean patient) { voice.say(text, patient); }
+        @JavascriptInterface public void prepare(String json) {
+            List<String> l = new ArrayList<>();
+            try { JSONArray a = new JSONArray(json); for (int i = 0; i < a.length(); i++) l.add(a.getString(i)); } catch (JSONException ignored) { }
+            voice.prepare(l);
+        }
+        @JavascriptInterface public void voice(int v) { voice.choose(v); }
+        @JavascriptInterface public boolean naturalPossible() { return Speaker.possible(); }
+        @JavascriptInterface public void hush() { voice.hush(); }
         @JavascriptInterface public void keepAwake(boolean on) { runOnUiThread(() -> web.setKeepScreenOn(on)); }
 
         /** Addresses for some typed text, close by first. The phone's own lookup knows house numbers. */

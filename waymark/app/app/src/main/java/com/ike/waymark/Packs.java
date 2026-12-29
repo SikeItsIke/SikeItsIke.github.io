@@ -30,6 +30,7 @@ import java.util.zip.GZIPInputStream;
 /** Everything saved on the phone: whole states, squares of a state, and the search and directions files they share. */
 final class Packs {
     private static final String BASE = "https://github.com/SikeItsIke/SikeItsIke.github.io/releases/download/waymark-maps/";
+    private static final String VOICE = "https://github.com/SikeItsIke/SikeItsIke.github.io/releases/download/waymark-voice/";
     private static Packs one;
     static synchronized Packs get(Context c) { return one == null ? one = new Packs(c.getApplicationContext()) : one; }
 
@@ -156,7 +157,7 @@ final class Packs {
         }
         long used = 0;
         File[] l = dir.listFiles();
-        if (l != null) for (File f : l) used += f.length();
+        if (l != null) for (File f : l) used += weight(f);
         JSONObject r = new JSONObject();
         put(r, "items", a); put(r, "smart", smart); put(r, "used", used); put(r, "free", dir.getUsableSpace());
         return r.toString();
@@ -186,7 +187,7 @@ final class Packs {
     void add(String json) {
         try {
             JSONObject o = new JSONObject(json);
-            String id = o.getString("kind").equals("state") ? "all-" + o.getString("state") : "part-" + o.getString("state") + "-" + System.currentTimeMillis();
+            String id = o.getString("kind").equals("voice") ? "voice" : o.getString("kind").equals("state") ? "all-" + o.getString("state") : "part-" + o.getString("state") + "-" + System.currentTimeMillis();
             synchronized (items) {
                 for (JSONObject x : items) if (id.equals(x.optString("id"))) { resume(id); return; }
                 o.put("id", id).put("status", "waiting").put("got", 0);
@@ -235,6 +236,7 @@ final class Packs {
         keep.add("index.json"); keep.add("items.json");
         synchronized (items) {
             for (JSONObject o : items) {
+                if ("voice".equals(o.optString("kind"))) { keep.add("voice"); keep.add("voice.tmp"); keep.add("voice.zip"); keep.add("voice.zip.part"); continue; }
                 String s = o.optString("state");
                 keep.add(o.optString("id") + ".tiles"); keep.add(o.optString("id") + ".tiles.part");
                 if (o.optBoolean("smart")) for (String n : new String[]{".search.db", ".roads.bin", ".search.db.part", ".roads.bin.part", ".search.db.tmp", ".roads.bin.tmp"}) keep.add(s + n);
@@ -244,8 +246,8 @@ final class Packs {
         if (l != null) for (File f : l) if (!keep.contains(f.getName())) {
             String n = f.getName();
             if (n.endsWith(".search.db")) synchronized (dbs) { SQLiteDatabase d = dbs.remove(n.substring(0, 2)); if (d != null) d.close(); }
-            if (n.endsWith(".roads.bin")) synchronized (routers) { routers.remove(n.substring(0, 2)); }
-            f.delete();
+            if (n.endsWith(".roads.bin")) synchronized (routers) { routers.clear(); }
+            wipe(f);
         }
     }
 
@@ -317,6 +319,7 @@ final class Packs {
     }
 
     private void load(JSONObject o) throws IOException, JSONException {
+        if ("voice".equals(o.getString("kind"))) { voice(o); return; }
         index(true);
         String s = o.getString("state");
         JSONObject st = state(s);
@@ -350,6 +353,36 @@ final class Packs {
         long mine = out.length();
         put(o, "bytes", mine);
     }
+
+    /** The natural voice: one zip, opened into its own folder. */
+    private void voice(JSONObject o) throws IOException, JSONException {
+        JSONObject v;
+        try (InputStream i = open(VOICE + "voice.json", 0, -1).getInputStream()) { v = new JSONObject(new String(all(i, 1 << 16), StandardCharsets.UTF_8)); }
+        if (dir.getUsableSpace() < v.getLong("size") + v.getLong("full") + 100_000_000L) throw new IOException("!Not enough free space for the voice.");
+        put(o, "size", v.getLong("size"));
+        put(o, "why", "");
+        File zip = new File(dir, "voice.zip"), tmp = new File(dir, "voice.tmp"), out = new File(dir, "voice");
+        if (!zip.exists()) fetch(o, 0, v, zip);
+        wipe(tmp);
+        String root = tmp.getCanonicalPath() + File.separator;
+        try (java.util.zip.ZipInputStream z = new java.util.zip.ZipInputStream(new FileInputStream(zip))) {
+            byte[] b = new byte[131072];
+            for (java.util.zip.ZipEntry e; (e = z.getNextEntry()) != null; ) {
+                File f = new File(tmp, e.getName());
+                if (!f.getCanonicalPath().startsWith(root)) throw new IOException("!The voice file is damaged.");
+                if (e.isDirectory()) { f.mkdirs(); continue; }
+                f.getParentFile().mkdirs();
+                try (OutputStream w = new FileOutputStream(f)) { for (int n; (n = z.read(b)) > 0; ) w.write(b, 0, n); }
+            }
+        }
+        wipe(out);
+        if (!tmp.renameTo(out)) throw new IOException("!Could not save the voice.");
+        zip.delete();
+        put(o, "got", v.getLong("size"));
+        put(o, "bytes", v.getLong("full"));
+    }
+    private static void wipe(File f) { File[] l = f.listFiles(); if (l != null) for (File x : l) wipe(x); f.delete(); }
+    private static long weight(File f) { File[] l = f.listFiles(); if (l == null) return f.length(); long t = 0; for (File x : l) t += weight(x); return t; }
 
     /** One whole file, carrying on where it stopped, checked, and unpacked if it is packed. */
     private void fetch(JSONObject o, long before, JSONObject f, File out) throws IOException, JSONException {
@@ -430,7 +463,7 @@ final class Packs {
     /** A saved map picture, already unpacked, or null. */
     byte[] tile(int z, int x, int y) {
         ArrayList<JSONObject> l = new ArrayList<>();
-        synchronized (items) { for (JSONObject o : items) if ("ready".equals(o.optString("status"))) l.add(o); }
+        synchronized (items) { for (JSONObject o : items) if ("ready".equals(o.optString("status")) && !"voice".equals(o.optString("kind"))) l.add(o); }
         byte[] best = null;
         for (JSONObject o : l) {
             try {
@@ -486,10 +519,16 @@ final class Packs {
         return rows.toString();
     }
 
-    Router router(String s) throws IOException {
+    /** states: "pa" or "fl,ga,sc". Files that aren't here are left out. */
+    Router router(String states) throws IOException {
         synchronized (routers) {
-            Router r = routers.get(s);
-            if (r == null && s.matches("[a-z]{2}") && roadsFile(s).exists()) { routers.clear(); routers.put(s, r = new Router(roadsFile(s))); }
+            Router r = routers.get(states);
+            if (r != null) return r;
+            ArrayList<File> f = new ArrayList<>();
+            for (String s : states.split(",")) if (s.matches("[a-z]{2}") && roadsFile(s).exists()) f.add(roadsFile(s));
+            if (f.isEmpty()) return null;
+            routers.clear();
+            routers.put(states, r = new Router(f.toArray(new File[0])));
             return r;
         }
     }

@@ -44,6 +44,7 @@ svg.i{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-widt
 .wrap{padding:0 18px}.fld{display:block;margin:14px 18px 0;color:var(--soft);font-size:14px}.fld input{display:block;width:100%;height:50px;border:1.5px solid var(--line);border-radius:12px;background:var(--card);padding:0 14px;font-size:17px;color:var(--ink);margin-top:5px;user-select:text;-webkit-user-select:text}.fld input:focus{border-color:var(--go)}
 #tip{position:absolute;top:72px;left:50%;transform:translateX(-50%);background:#26233ae0;color:#fff;border-radius:16px;padding:4px 13px;font-size:13.5px;white-space:nowrap;pointer-events:none}#hint>svg{color:var(--go)}
 #pc .btn{padding:0 14px}
+.alts em{display:block;font-style:normal;font-size:12.5px;font-weight:600;color:var(--go);line-height:1.2;margin-top:2px}.vo{display:flex;align-items:center;gap:14px;width:100%;text-align:left;padding:10px 0}.vo i{width:22px;height:22px;border-radius:50%;border:2px solid #b9b4c6;flex:none}.vo.on i{border:7px solid var(--go)}.vo small{display:block;color:var(--soft);font-size:14px}
 #toast{position:absolute;left:16px;right:16px;bottom:96px;z-index:9;background:var(--ink);color:#fff;border-radius:12px;padding:12px 16px;text-align:center;pointer-events:none}
 #me{width:26px;height:26px}#me i{position:absolute;inset:3px;border-radius:50%;background:var(--go);border:3px solid #fff;box-shadow:0 1px 5px #0006}#me u{position:absolute;left:50%;top:50%;width:0;height:0;margin:-24px 0 0 -9px;border:9px solid transparent;border-top:0;border-bottom:14px solid var(--go);opacity:.75}#me.nav i{inset:-6px;background:var(--go) }#me.nav u{border:0;margin:0;width:38px;height:38px;left:-6px;top:-6px;opacity:1}#me.nav u:after{content:"";position:absolute;inset:7px 9px 9px;background:#fff;clip-path:polygon(50% 0,100% 100%,50% 76%,0 100%)}#me.nav i{inset:-6px}
 .pin{width:30px;height:40px}.up{position:absolute;inset:0;background:#26233a99;z-index:20;display:grid;place-items:center;padding:24px}.up>div{background:var(--card);border-radius:20px;padding:22px;width:100%;max-width:380px}.up h2{margin:0 0 6px}.up .c{font-size:54px;font-weight:700;text-align:center;color:var(--go);margin:8px 0}
@@ -220,6 +221,37 @@ function fromValhalla(t){
     for(const m of l.maneuvers)steps.push({t:m.instruction.replace(/\.$/,""),k:VK[m.type]||"on",r:(m.street_names||[])[0]||"",i:b+m.begin_shape_index,m:m.length*1609.344,s:m.time,say:m.verbal_pre_transition_instruction})}
   return ready({m:t.summary.length*1609.344,s:t.summary.time,toll:!!t.summary.has_toll,line,steps});
 }
+/** Routes from the long-distance service, which gives the turns but not the words for them. */
+function fromOsrm(r){
+  const line=[],steps=[],refs=s=>(s||"").split(/; ?/).filter(Boolean),K=.845; // its times run slow next to real ones and to the other service
+  let prev=null;
+  for(const s of r.legs[0].steps){
+    const g=poly6(s.geometry),i=line.length?line.length-1:0;line.push(...(line.length?g.slice(1):g));
+    const M=s.maneuver,ty=M.type,mod=M.modifier||"",rf=refs(s.ref),nm=s.name||"",big=rf.some(x=>/^I /.test(x)),road=nm&&rf.length&&!big?nm+" ("+rf.join(" / ")+")":big||!nm?rf.join(" / "):nm;
+    const to=(s.destinations||"").replace(/:/g,",").replace(/, ?,/g,",").split(/, ?/).filter((x,q,a)=>x&&a.indexOf(x)===q).slice(0,3).join(", "),ex=refs(s.exits)[0],lr=/left/.test(mod)?"left":"right",on=road?" onto "+road:to?" toward "+to:"";
+    const same=prev&&(nm&&prev.nm===nm||rf.some(x=>prev.rf.includes(x)));let t="",k="on";
+    if(ty==="depart"){t="Head "+["north","northeast","east","southeast","south","southwest","west","northwest"][Math.round((M.bearing_after||0)/45)%8]+(road?" on "+road:"");k="start"}
+    else if(ty==="arrive"){t="You've arrived"+(/left|right/.test(mod)?". It's on your "+lr:"");k="end"}
+    else if(/roundabout|rotary/.test(ty)){if(/^exit/.test(ty))t="";else{t="At the roundabout, take the "+(["","first ","second ","third ","fourth ","fifth ","sixth "][M.exit]||"")+"exit"+on;k="round"}}
+    else if(ty==="off ramp"){t="Take "+(ex?"exit "+ex:"the exit")+(to?" toward "+to:road?" onto "+road:"");k="exit-"+lr}
+    else if(ty==="on ramp"){t="Take the ramp"+(/left|right/.test(mod)?" on the "+lr:"")+(to?" toward "+to:road?" onto "+road:"");k="exit-"+lr}
+    else if(ty==="merge"){if(!same){t="Merge"+(road?on:" onto the highway");k="merge"}}
+    else if(ty==="fork"){t="Keep "+(mod==="straight"?"straight":lr)+(same&&road?" to stay on "+road:to?" toward "+to:on);k=mod==="straight"?"on":"keep-"+lr}
+    else if(/straight/.test(mod)||ty==="new name"){if(!same&&road&&s.distance>400)t="Continue"+on}
+    else if(mod==="uturn"){t="Make a U-turn"+on;k="uturn"}
+    else if(mod){t=(/slight/.test(mod)?"Turn slightly "+lr:/sharp/.test(mod)?"Make a sharp "+lr:"Turn "+lr)+(same&&road?" to stay on "+road:on);k=(/slight/.test(mod)?"slight-":/sharp/.test(mod)?"sharp-":"")+lr}
+    if(t||!steps.length)steps.push({t:t||"Start",k,r:road,i,m:s.distance,s:s.duration*K});else{const p=steps[steps.length-1];p.m+=s.distance;p.s+=s.duration*K}
+    if(rf.length||nm)prev={nm,rf};
+  }
+  return ready({m:r.distance,s:r.duration*K,toll:false,line,steps,far:1});
+}
+/** Drops look-alikes, names the fastest and the shortest, and says which to start with. */
+function choose(list,shortest){
+  const o=[];for(const r of [...list].sort((a,b)=>a.s-b.s))if(!o.some(q=>Math.abs(q.m-r.m)<Math.max(160,q.m*.004)&&Math.abs(q.s-r.s)<Math.max(60,q.s*.02)))o.push(r);
+  const least=o.reduce((a,b)=>b.m<a.m-80?b:a),fair=o.filter(r=>r.s<=o[0].s*1.15+120).reduce((a,b)=>b.m<a.m-80?b:a),keep=[...new Set([o[0],fair,least,...o])].slice(0,3).sort((a,b)=>a.s-b.s);
+  for(const r of keep)r.tag=r===o[0]?(r===least?"Shortest and fastest":"Fastest"):r===least?"Shortest":"";
+  return{routes:keep,pick:keep.indexOf(shortest?fair:o[0])};
+}
 function fromPhone(j){const line=[];for(let i=0;i<j.line.length;i+=2)line.push([j.line[i]/1e6,j.line[i+1]/1e6]);return ready({m:j.m,s:j.s,toll:j.toll,line,steps:j.steps,offline:1})}
 function ready(r){const c=r.cum=[0];for(let i=1;i<r.line.length;i++)c.push(c[i-1]+dist(r.line[i-1],r.line[i]));r.len=c[c.length-1]||1;return r}
 /** Nearest spot on the line. from: where we were, so that a road that crosses itself does not confuse it. */
@@ -248,8 +280,18 @@ const miles=m=>{const f=m*3.28084;if(f<950)return Math.max(10,f<100?Math.round(f
 const spoken=m=>{const x=m/1609.344;return x>1.6?Math.round(x)+" miles":x>.85?"one mile":x>.62?"three quarters of a mile":x>.37?"half a mile":x>.19?"a quarter mile":Math.max(50,Math.round(m*3.28/50)*50)+" feet"};
 const span=s=>{const m=Math.max(1,Math.round(s/60));if(m<60)return m+" min";const h=Math.floor(m/60);if(h>=24)return Math.floor(h/24)+" d "+h%24+" hr";return h+" hr"+(m%60?" "+m%60+" min":"")};
 const clock=s=>new Date(Date.now()+s*1000).toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"});
-const speech=t=>t.replace(/ \([^)]*\)/g,"").replace(/\b(US|PA|FL|SR|CR|NJ|NY|MD|DE|OH|WV)[- ](\d)/g,(m,a,b)=>a.split("").join(" ")+" "+b).replace(/\bI[- ](\d)/g,"Interstate $1");
-return{dist,bear,poly6,fromValhalla,fromPhone,place,status,miles,spoken,span,clock,speech};
+const ST={AL:"Alabama",AK:"Alaska",AZ:"Arizona",AR:"Arkansas",CA:"California",CO:"Colorado",CT:"Connecticut",DE:"Delaware",FL:"Florida",GA:"Georgia",HI:"Hawaii",ID:"Idaho",IL:"Illinois",IN:"Indiana",IA:"Iowa",KS:"Kansas",KY:"Kentucky",LA:"Louisiana",ME:"Maine",MD:"Maryland",MA:"Massachusetts",MI:"Michigan",MN:"Minnesota",MS:"Mississippi",MO:"Missouri",MT:"Montana",NE:"Nebraska",NV:"Nevada",NH:"New Hampshire",NJ:"New Jersey",NM:"New Mexico",NY:"New York",NC:"North Carolina",ND:"North Dakota",OH:"Ohio",OK:"Oklahoma",OR:"Oregon",PA:"Pennsylvania",RI:"Rhode Island",SC:"South Carolina",SD:"South Dakota",TN:"Tennessee",TX:"Texas",UT:"Utah",VT:"Vermont",VA:"Virginia",WA:"Washington",WV:"West Virginia",WI:"Wisconsin",WY:"Wyoming",SR:"State Route",CR:"County Road",US:"U.S.",I:"Interstate"};
+/** Road numbers the way people say them: 340 is "3 40", 202 is "2 oh 2". */
+const num=n=>n.length!==3||n.endsWith("00")?n:n[1]==="0"?n[0]+" oh "+n[2]:n[0]+" "+n.slice(1);
+const speech=t=>t.replace(/ \([^)]*\)/g,"").replace(/\b([A-Z]{1,2})[- ](\d+)([A-Z]?)\b/g,(m,a,n,x)=>ST[a]?ST[a]+" "+num(n)+(x?" "+x:""):m).replace(/ +\/ +/g,", ").replace(/\bJct\b/g,"Junction");
+/** The two things said for a turn. Worked out ahead, so the natural voice can be made in time. */
+function lines(r,k,mode){
+  const s=r.steps[k],p=r.steps[k-1];if(!s||!p)return null;
+  const v=p.m/Math.max(1,p.s),want=mode?0:v>20?1609:v>11?805:402,len=r.cum[s.i]-r.cum[p.i],end=s.k==="end";
+  const t=speech(s.t),soon=want&&len>want*1.35?want:want&&len>320?(len>900?402:0):0;
+  return{at:soon,soon:soon?"In "+spoken(soon)+", "+(end?"you'll reach your destination.":t[0].toLowerCase()+t.slice(1)+"."):"",now:end?"":t+"."};
+}
+return{fromOsrm,choose,lines,dist,bear,poly6,fromValhalla,fromPhone,place,status,miles,spoken,span,clock,speech};
 })();
 if(typeof module!=="undefined")module.exports=Nav;
 
@@ -324,7 +366,7 @@ map.on("load",()=>{
 let loaded=false;
 // ---------- state of the app
 let mode="map",tab="map",place=null,trip=null,me=null,head=null,geo="wait",follow=false,firstFix=true;
-const opt=Object.assign({voice:true,tolls:false,highways:false,mode:0},store.get("opt",{}));const saveOpt=()=>store.set("opt",opt);
+const opt=Object.assign({voice:true,tolls:false,highways:false,short:true,vc:1,mode:0},store.get("opt",{}));const saveOpt=()=>store.set("opt",opt);
 let saves=store.get("saves",null),recent=store.get("recent",[]);
 if(!saves){saves=[];try{saves=JSON.parse(App.mine())}catch{}store.set("saves",saves)}
 const saveSaves=()=>store.set("saves",saves);
@@ -423,26 +465,43 @@ window.geoLink=async s=>{const m=s.match(/^(-?[\d.]+),(-?[\d.]+)/),q=(s.match(/[
 const MODES=[["car","Drive","auto"],["walk","Walk","pedestrian"],["bike","Bike","bicycle"]];
 function startTrip(to){trip={from:{n:"Your location",me:1},to,routes:null,pick:0};place=null;setPin(to.p);mode="trip";setTab("map");plan()}
 const spot=x=>x.me?me&&me.p:x.p;
-async function netRoute(a,b,heading){
-  const[, ,costing]=MODES[opt.mode],co=opt.mode?{}:{auto:{use_tolls:opt.tolls?0:.5,use_highways:opt.highways?0:.5}};
-  const q={locations:[{lon:a[0],lat:a[1],...(heading!=null?{heading:Math.round(heading),heading_tolerance:60}:{})},{lon:b[0],lat:b[1]}],costing,costing_options:co,units:"miles",alternates:heading==null&&!opt.mode?2:0};
-  const j=await getJson("https://valhalla1.openstreetmap.de/route",{method:"POST",body:JSON.stringify(q)},14000);
-  return[j.trip,...(j.alternates||[]).map(x=>x.trip)].map(Nav.fromValhalla);
+const post=async(q)=>{const c=new AbortController,t=setTimeout(()=>c.abort(),14000);try{const r=await fetch("https://valhalla1.openstreetmap.de/route",{method:"POST",body:JSON.stringify(q),signal:c.signal}),j=await r.json();if(!r.ok)throw Object.assign(Error(j.error||r.status),{code:r.status});return[j.trip,...(j.alternates||[]).map(x=>x.trip)].map(Nav.fromValhalla)}finally{clearTimeout(t)}};
+async function longRoute(a,b){
+  const u=x=>`${x}/route/v1/driving/${a[0].toFixed(6)},${a[1].toFixed(6)};${b[0].toFixed(6)},${b[1].toFixed(6)}?overview=false&geometries=polyline6&steps=true&alternatives=2`;
+  let e;for(const x of["https://router.project-osrm.org","https://routing.openstreetmap.de/routed-car"])try{const j=await getJson(u(x),{},25000);if(j.code==="Ok")return j.routes.map(Nav.fromOsrm);e=Error(j.code)}catch(x){e=x}throw e;
 }
-const smartFor=(a,b)=>pk.smart.find(s=>inState(byId[s],a)&&inState(byId[s],b));
+async function netRoute(a,b,heading){
+  // The first service stops at about 930 miles. Longer drives go to one that covers the whole country.
+  if(!opt.mode&&Nav.dist(a,b)>1.2e6)return longRoute(a,b);
+  const costing=MODES[opt.mode][2],base=opt.mode?{}:{use_tolls:opt.tolls?0:.5,use_highways:opt.highways?0:.5};
+  const q=(more,alt)=>({locations:[{lon:a[0],lat:a[1],...(heading!=null?{heading:Math.round(heading),heading_tolerance:60}:{})},{lon:b[0],lat:b[1]}],costing,costing_options:{[costing]:{...base,...more}},units:"miles",alternates:alt});
+  const short=opt.mode?post(q({shortest:true},0)):post(q({use_distance:.8},0));short.catch(()=>{});
+  try{const l=await post(q({},heading==null&&!opt.mode?2:0));return[...l,...await short.catch(()=>[])]}
+  catch(e){if(!/max distance/.test(e.message))throw e;if(opt.mode)throw Object.assign(e,{far:1});return longRoute(a,b)}
+}
+/** The downloaded states a trip could need, or "" when either end isn't in one. */
+const statesFor=(a,b)=>{const has=p=>pk.smart.some(s=>inState(byId[s],p)||[[.03,0],[-.03,0],[0,.03],[0,-.03]].some(([x,y])=>inState(byId[s],[p[0]+x,p[1]+y])));if(!has(a)||!has(b))return"";
+  const x=[Math.min(a[0],b[0]),Math.max(a[0],b[0])],y=[Math.min(a[1],b[1]),Math.max(a[1],b[1])],d=Math.max(.6,(x[1]-x[0]+y[1]-y[0])*.12);
+  return pk.smart.filter(s=>{const q=byId[s].b;return q[0]<=x[1]+d&&q[2]>=x[0]-d&&q[1]<=y[1]+d&&q[3]>=y[0]-d}).sort().join()};
+async function phoneRoutes(st,a,b,heading){const go=s=>ask("route",st,a[1],a[0],b[1],b[0],opt.mode,opt.tolls,opt.highways,s,heading??-1);const f=await go(false);if(!f)return null;const s=await go(true);return[f,s].filter(Boolean).map(Nav.fromPhone)}
 async function getRoutes(a,b,heading){
-  let err;if(online())try{return await netRoute(a,b,heading)}catch(e){err=e}
-  const st=smartFor(a,b);if(st){const j=await ask("route",st,a[1],a[0],b[1],b[0],opt.mode,opt.tolls,opt.highways,heading??-1);if(j)return[Nav.fromPhone(j)];throw Error("No way through was found between these two places.")}
-  if(err&&String(err.message)==="400")throw Error("No way through was found between these two places.");
-  throw Error(online()?"The directions service didn't answer. Try again in a moment.":"No internet. To get directions without it, download the state that both places are in.");
+  const st=statesFor(a,b),avoid=(opt.tolls||opt.highways)&&!opt.mode;let l=null,err=null;
+  // The long-distance service can't avoid tolls or highways, the phone can.
+  if(st&&avoid&&Nav.dist(a,b)>1.2e6)l=await phoneRoutes(st,a,b,heading);
+  if(!l&&online())try{l=await netRoute(a,b,heading)}catch(e){err=e}
+  if(!l&&st)l=await phoneRoutes(st,a,b,heading);
+  if(l)return Nav.choose(l,opt.short);
+  if(err&&err.far)throw Error(opt.mode===1?"That's too far to walk. Try Drive.":"That's too far to bike. Try Drive.");
+  if(err&&err.code===400)throw Error("No way through was found between these two places.");
+  throw Error(online()?"The directions service didn't answer. Try again in a moment.":st?"No way through was found with the states on this phone. Download every state along the way.":"No internet. To get directions without it, download the states you're going through.");
 }
 let planN=0;
 async function plan(){
   const t=trip,my=++planN;t.routes=null;t.err=null;t.pick=0;t.open=false;const a=spot(t.from),b=spot(t.to);draw();drawRoute();
   if(a&&!inUS(a)||b&&!inUS(b)){t.err="Waymark only covers the United States.";draw();return}
   if(!a||!b){t.wantMe=true;t.err=geo==="denied"||geo==="off"?"Your location is off. Turn it on, or pick a starting place.":"Finding your location…";draw();return}
-  try{const r=await getRoutes(a,b);if(my!==planN||trip!==t)return;t.routes=r}catch(e){if(my!==planN||trip!==t)return;t.err=e.message}
-  draw();drawRoute();if(t.routes)fit(t.routes[0].line);
+  try{const r=await getRoutes(a,b);if(my!==planN||trip!==t)return;t.routes=r.routes;t.pick=r.pick}catch(e){if(my!==planN||trip!==t)return;t.err=e.message}
+  draw();drawRoute();if(t.routes)fit(t.routes[t.pick].line);
 }
 function fit(l){const b=new maplibregl.LngLatBounds;for(let i=0;i<l.length;i+=Math.max(1,l.length>>8))b.extend(l[i]);b.extend(l[l.length-1]);const sh=$(".sheet");map.fitBounds(b,{padding:{top:180,bottom:Math.min((sh?sh.offsetHeight:260)+30,stage.offsetHeight-260),left:40,right:40},maxZoom:16,bearing:0,pitch:0,duration:700})}
 function drawRoute(){if(!loaded)return;const r=trip&&trip.routes;map.getSource("way").setData(r?line(r[trip.pick].line):EMPTY);map.getSource("alt").setData(r&&mode==="trip"?{type:"FeatureCollection",features:r.map((x,i)=>i===trip.pick?null:{...line(x.line),properties:{i}}).filter(Boolean)}:EMPTY)}
@@ -450,8 +509,8 @@ map.on("click","alt",e=>{if(mode!=="trip")return;trip.pick=e.features[0].propert
 const endTrip=()=>{const to=trip&&trip.to;trip=null;planN++;mode="map";drawRoute();if(to&&!to.me)showPlace(to,false);else{setPin(null);draw()}};
 // ---------- driving along
 let run=null;
-function begin(){const r=trip.routes[trip.pick];if(!me){toast("Waiting for your location");return}mode="go";follow=true;run={r,i:0,off:0,said:{},cum:0};meEl.classList.add("nav");map.setLayoutProperty("poi","visibility","none");App.keepAwake(true);draw();drawRoute();say(r.steps[0].t);drive()}
-const say=t=>{if(opt.voice)App.say(Nav.speech(t))};
+function begin(){const r=trip.routes[trip.pick];if(!me){toast("Waiting for your location");return}mode="go";follow=true;run={r,i:0,off:0,said:{},cum:0};meEl.classList.add("nav");map.setLayoutProperty("poi","visibility","none");App.keepAwake(true);draw();drawRoute();ahead(0);say(r.steps[0].t+".",0);drive()}
+const say=(t,ready)=>{if(opt.voice)App.say(ready?t:Nav.speech(t),false)};
 function stop(done){App.keepAwake(false);if(!done)App.hush();cancelAnimationFrame(anim);meEl.classList.remove("nav");map.setLayoutProperty("poi","visibility","visible");run=null;map.setPadding({top:0,bottom:0,left:0,right:0});if(done)map.easeTo({pitch:0,bearing:0,duration:500});shown&&(shown.dir=null);if(done){trip=null;mode="map";setPin(null);drawRoute();draw()}else{mode="trip";draw();drawRoute();if(trip.routes)fit(trip.routes[trip.pick].line)}turnMe()}
 function drive(){
   const g=run,r=g.r,s=Nav.place(r,me.p,g.i);if(!s)return;
@@ -462,19 +521,21 @@ function drive(){
   const st=Nav.status(r,g.at||0);g.st=st;
   const p=lost?me.p:s.p,dir=lost?me.dir??head:s.dir,fast=v>22?14.6:v>12?15.6:16.8,near=st.to<250&&v<30?.5:0,H=stage.offsetHeight;
   glide(p,dir??0,{bearing:dir??map.getBearing(),zoom:Math.min(17.4,fast+near),pitch:52,padding:{top:H*.36,bottom:110,left:0,right:0}});
-  if(st.left<28&&!lost){say("You've arrived");toast("You've arrived");stop(true);return}
-  voice(st,v);drawGo();
+  if(st.left<28&&!lost){say("You've arrived.",1);toast("You've arrived");stop(true);return}
+  if(g.k!==st.k){g.k=st.k;ahead(st.k)}voice(st,v);drawGo();
   if(g.off>=4&&!g.busy&&Date.now()-(g.again||0)>9000)reroute();
 }
+/** Has the next few turns spoken into memory before they are needed. */
+function ahead(k){const r=run.r,l=[];if(!k)l.push(Nav.speech(r.steps[0].t+"."));for(let i=k+1;i<k+4;i++){const x=Nav.lines(r,i,opt.mode);if(x){if(x.soon)l.push(x.soon);if(x.now)l.push(x.now)}}if(!r.offline||1)l.push("You've arrived.");try{App.prepare(JSON.stringify(opt.voice?l:[]))}catch{}}
 function voice(st,v){
-  const g=run,n=st.next,key=n.i,s=g.said[key]||(g.said[key]={}),sp=Math.max(v,opt.mode?1.4:7),t=(n.say||n.t).replace(/^You have arrived.*/,"You'll arrive at your destination");
-  const now=sp*7+25,soon=opt.mode?0:sp>20?1609:sp>11?805:400;
-  if(st.to<now){if(!s.now){s.now=1;s.soon=1;if(n.k!=="end")say(t)}}
-  else if(st.to<=soon&&st.to>now*1.7&&!s.soon){s.soon=1;say(`In ${Nav.spoken(st.to)}, ${n.k==="end"?"you'll arrive":t[0].toLowerCase()+t.slice(1)}`)}
+  const g=run,k=st.k+1,x=Nav.lines(g.r,k,opt.mode),s=g.said[k]||(g.said[k]={});if(!x)return;
+  const now=Math.max(v,opt.mode?1.4:7)*7+25;
+  if(st.to<now){if(!s.now){s.now=s.soon=1;if(x.now)say(x.now,1)}}
+  else if(x.at&&st.to<=x.at+Math.max(30,v*2)&&st.to>x.at*.55&&!s.soon){s.soon=1;say(x.soon,1)}
 }
 async function reroute(){
   const g=run,t=trip;g.busy=true;g.again=Date.now();drawGo();
-  try{const r=(await getRoutes(me.p,spot(t.to),me.v>2.5?me.dir:null))[0];if(run!==g)return;t.routes=[r];t.pick=0;run={r,i:0,off:0,said:{},again:Date.now()};drawRoute();drive()}catch{if(run===g)g.busy=false,drawGo()}
+  try{const c=await getRoutes(me.p,spot(t.to),me.v>2.5?me.dir:null),r=c.routes[c.pick];if(run!==g)return;t.routes=[r];t.pick=0;run={r,i:0,off:0,said:{},again:Date.now()};ahead(0);drawRoute();drive()}catch{if(run===g)g.busy=false,drawGo()}
 }
 // ---------- drawing the screen
 const layer={};
@@ -501,10 +562,10 @@ function tripSheet(){const t=trip;if(!t.routes)return h("div",{className:"sheet"
   const r=t.routes[t.pick],chip=(k,n)=>h("button",{className:"chip"+(opt[k]?" on":""),"aria-pressed":!!opt[k],on:()=>{opt[k]=!opt[k];saveOpt();plan()}},n);
   const steps=h("div",{hidden:!t.open},r.steps.map((s,i)=>h("div",{className:"st"},ic(s.k),h("div",{},s.t,s.k==="end"?null:h("small",{},Nav.miles(s.m))))));
   return h("div",{className:"sheet"},h("div",{className:"big"},Nav.span(r.s)),h("div",{className:"facts"},h("div",{},h("b",{},Nav.miles(r.m)),"Distance"),h("div",{},h("b",{},Nav.clock(r.s)),"Arrive"),r.toll?h("div",{},h("b",{},"Tolls"),"On this route"):null),
-    t.routes.length>1?h("div",{className:"alts"},t.routes.map((x,i)=>h("button",{className:i===t.pick?"on":"",on:()=>{t.pick=i;draw();drawRoute()}},h("b",{},Nav.span(x.s)),Nav.miles(x.m)))):null,
+    t.routes.length>1?h("div",{className:"alts"},t.routes.map((x,i)=>h("button",{className:i===t.pick?"on":"",on:()=>{t.pick=i;draw();drawRoute()}},h("b",{},Nav.span(x.s)),Nav.miles(x.m),x.tag?h("em",{},x.tag):null))):null,
     opt.mode?null:h("div",{className:"chips"},chip("tolls","Avoid tolls"),chip("highways","Avoid highways")),
     h("div",{className:"row"},t.from.me?h("button",{className:"btn main wide",on:begin},ic("on"),"Start"):null,h("button",{className:"btn wide",on:()=>{t.open=!t.open;draw()}},t.open?"Hide steps":"Steps")),
-    h("div",{className:"sub",style:"font-size:13px;margin-top:10px"},(r.offline?"Worked out on your phone. ":"")+"Times don't include live traffic."),steps)}
+    h("div",{className:"sub",style:"font-size:13px;margin-top:10px"},(r.offline?"Worked out on your phone. ":"")+(r.far&&(opt.tolls||opt.highways)?"On trips this long, tolls and highways can only be avoided with the states downloaded. ":"")+"Times don't include live traffic."),steps)}
 function drawGo(){const g=run;if(!g||!g.st&&mode!=="go")return;const st=g.st;if(!st){put("ui");return}
   put("ui",h("div",{id:"turn"},ic(g.busy?"clock":st.next.k),h("div",{},h("b",{},g.busy?"Finding a new way":Nav.miles(st.to)),h("span",{},g.busy?"Keep going for now":st.next.t))),
     follow?null:h("button",{id:"re",className:"btn main",on:()=>{follow=true;drive()}},ic("me"),"Follow me"),
@@ -514,10 +575,19 @@ function savedTab(){const back=()=>{setTab("saved")},go=async p=>{const r=await 
   return[h("h1",{},"Saved places"),h("div",{className:"body"},saves.map(s=>rowOf({...s,own:1},go,()=>editPage(s,back))),saves.length?null:h("div",{className:"note"},"Nothing saved yet."),h("div",{className:"row wrap"},h("button",{className:"btn main",on:()=>editPage({n:"",a:""},back)},"Add a place")),recent.length?h("div",{className:"lab"},"Recent"):null,recent.map(s=>rowOf({...s,old:1},go)),recent.length?h("div",{className:"row wrap"},h("button",{className:"btn",on:()=>{recent=[];store.set("recent",recent);draw()}},"Clear recent")):null)]}
 const sw=(k,t,s,inv)=>h("button",{className:"sw"+(opt[k]?" on":""),role:"switch","aria-checked":!!opt[k],on:()=>{opt[k]=!opt[k];saveOpt();draw()}},h("span",{},t,s?h("small",{},s):null),h("i"));
 let upd="";
-function setTabPage(){let v="";try{v=App.version()}catch{}return[h("h1",{},"Settings"),h("div",{className:"body wrap"},sw("voice","Spoken directions","Says each turn out loud"),sw("tolls","Avoid tolls"),sw("highways","Avoid highways"),h("div",{className:"lab",style:"padding:18px 0 4px"},"App"),h("div",{className:"sub"},"Waymark "+v+(upd?" · "+upd:"")),h("div",{className:"row"},h("button",{className:"btn",on:()=>{upd="Checking…";App.checkUpdate();draw()}},"Check for updates")),h("div",{className:"lab",style:"padding:22px 0 4px"},"Where the map comes from"),h("div",{className:"sub"},"Map and places © OpenStreetMap contributors (ODbL). Map design data © OpenMapTiles, tiles by OpenFreeMap. House numbers from OpenStreetMap and the US Census Bureau. Online directions by Valhalla on the FOSSGIS server, online search by Photon and your phone. Lettering: Noto Sans (OFL). Drawn with MapLibre."))]}
+const VOICES=[[1,"Bella","Natural, American"],[3,"Sarah","Natural, American"],[6,"Michael","Natural, American"],[7,"Emma","Natural, British"],[9,"George","Natural, British"],[-1,"Your phone's voice","The one built into Android"]];
+const voiceRows=()=>{let ok=false;try{ok=App.naturalPossible()}catch{}return opt.voice&&ok?[voiceBox()]:[]};
+function voiceBox(){const v=pk.voice,pc=v&&Math.min(100,Math.floor((v.got||0)*100/(v.size||1)));
+  return h("div",{id:"vr"},h("div",{className:"lab",style:"padding:12px 0 4px"},"Voice"),
+    v&&v.status==="ready"?VOICES.map(([id,n,s])=>h("button",{className:"vo"+(opt.vc===id?" on":""),"aria-pressed":opt.vc===id,on:()=>{opt.vc=id;saveOpt();App.voice(id);App.say("In half a mile, turn right onto Main Street.",true);$("#vr").replaceWith(voiceBox());if(id>=0)toast("Playing in a few seconds")}},h("i"),h("span",{},n,h("small",{},s)))):
+    v?h("div",{},h("div",{className:"sub"},v.status==="paused"?(v.why||"Stopped")+" "+pc+"% done.":"Getting the natural voice, "+pc+"%"),h("div",{className:"prog"},h("i",{style:"width:"+pc+"%"})),v.status==="paused"?h("div",{className:"row"},h("button",{className:"btn main",on:()=>App.resumePack("voice")},"Continue")):null):
+    h("div",{},h("div",{className:"sub"},"A voice that sounds like a person. It runs on your phone, so it works with no internet."),h("div",{className:"row"},h("button",{className:"btn main",on:()=>App.getPack(JSON.stringify({kind:"voice",state:"",name:"the natural voice"}))},ic("down"),"Get the natural voice, 94 MB"))),
+    v&&v.status==="ready"?h("button",{className:"btn red",style:"margin-top:8px",on:()=>{App.removePack("voice")}},"Delete the natural voice"):null)}
+function setTabPage(){let v="";try{v=App.version()}catch{}return[h("h1",{},"Settings"),h("div",{className:"body wrap"},sw("voice","Spoken directions","Says each turn out loud"),...voiceRows(),sw("short","Pick the shortest way","The fewest miles, unless it takes much longer"),sw("tolls","Avoid tolls"),sw("highways","Avoid highways"),h("div",{className:"lab",style:"padding:18px 0 4px"},"App"),h("div",{className:"sub"},"Waymark "+v+(upd?" · "+upd:"")),h("div",{className:"row"},h("button",{className:"btn",on:()=>{upd="Checking…";App.checkUpdate();draw()}},"Check for updates")),h("div",{className:"lab",style:"padding:22px 0 4px"},"Where the map comes from"),h("div",{className:"sub"},"Map and places © OpenStreetMap contributors (ODbL). Map design data © OpenMapTiles, tiles by OpenFreeMap. House numbers from OpenStreetMap and the US Census Bureau. Online directions by Valhalla on the FOSSGIS server and, for long trips, OSRM, online search by Photon and your phone. Natural voice: Kokoro (Apache 2.0) with sherpa-onnx and eSpeak NG (GPL 3). Lettering: Noto Sans (OFL). Drawn with MapLibre."))]}
 // ---------- downloads page
 const MB=b=>b>=1e9?(b/1e9).toFixed(1)+" GB":b>=1e6?Math.round(b/1e6)+" MB":"under 1 MB";
-window.packs=v=>{const was=readyItems().length;pk=typeof v==="string"?JSON.parse(v):v;if(readyItems().length!==was)refresh();if(mode==="map"&&tab==="down")drawDown();if(mode==="pick")drawPick()};
+const takePacks=v=>{pk=typeof v==="string"?JSON.parse(v):v;pk.voice=pk.items.find(i=>i.kind==="voice");pk.items=pk.items.filter(i=>i.kind!=="voice")};
+window.packs=v=>{const was=readyItems().length,vw=pk.voice&&pk.voice.status;takePacks(v);if(tab==="set"&&mode==="map"&&(pk.voice||vw)&&!pageEl){const n=$("#vr");n&&n.replaceWith(voiceBox())}if(readyItems().length!==was)refresh();if(mode==="map"&&tab==="down")drawDown();if(mode==="pick")drawPick()};
 let idxAsk=false;async function loadIndex(){if(idxAsk)return;idxAsk=true;const j=await ask("index");idxAsk=false;if(j)index=j;if(mode==="pick")drawPick();else if(tab==="down")draw()}
 const pack=id=>index&&index.states.find(s=>s.id===id);
 function shape(i){const s=byId[i.state],b=s.b,c=Math.cos((b[1]+b[3])/2*Math.PI/180),W=(b[2]-b[0])*c,H=b[3]-b[1],k=60/Math.max(W,H),ox=(64-W*k)/2,oy=(64-H*k)/2,x=v=>ox+(v-b[0])*c*k,y=v=>oy+(b[3]-v)*k;
@@ -613,7 +683,8 @@ window.updState=(s,t,n)=>{
   else if(s==="loading"||s==="installing")upBox(h("h2",{},s==="loading"?"Downloading "+t+"%":"Installing"),h("div",{className:"sub"},"Your saved places and maps stay."));
   else{upEnd();upd=s==="newest"?"you have the newest version":t;if(tab==="set")draw();else if(s==="error")toast(t)}};
 window.goBack=()=>{if(upEl){upEnd();return true}if(pageEl){const b=pageBack;if(b)b();else{closePage();draw()}return true}if(mode==="pick"){endPick();return true}if(mode==="go"){stop(false);return true}if(mode==="trip"){endTrip();return true}if(tab!=="map"){setTab("map");return true}if(place){closePlace();return true}return false};
-try{pk=JSON.parse(App.packs())}catch{}
+try{takePacks(App.packs())}catch{}
+try{App.voice(opt.vc)}catch{}
 draw();App.ready();
 
 </script></body></html>
