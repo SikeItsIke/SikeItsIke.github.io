@@ -42,12 +42,12 @@ jobs:
         run: sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL; sudo fallocate -l 12G /mnt/sw2 && sudo chmod 600 /mnt/sw2 && sudo mkswap /mnt/sw2 && sudo swapon /mnt/sw2; free -g; df -h /
       - name: Get the map data
         run: |
-          mkdir -p w/tiger w/out && cd w
+          mkdir -p w/tiger w/out && cd w; echo start > log.txt; curl -sIL https://download.geofabrik.de/north-america/us/${{ matrix.s.geo }}-latest.osm.pbf | grep -iE '^HTTP|length' >> log.txt || true
           curl -fsSL --retry 8 --retry-delay 15 --retry-all-errors -o s.osm.pbf https://download.geofabrik.de/north-america/us/${{ matrix.s.geo }}-latest.osm.pbf
           curl -fsSL --retry 8 --retry-delay 15 --retry-all-errors -o planetiler.jar https://github.com/onthegomap/planetiler/releases/latest/download/planetiler.jar
           for y in 2026 2025 2024; do curl -fsSL --retry 6 --retry-delay 10 --retry-all-errors "https://www2.census.gov/geo/tiger/TIGER$y/ADDRFEAT/" -o idx.html && grep -qE "tl_${y}_${{ matrix.s.fips }}[0-9]{3}_addrfeat.zip" idx.html && break; done
-          grep -oE "tl_${y}_${{ matrix.s.fips }}[0-9]{3}_addrfeat.zip" idx.html | sort -u > list; echo "Census $y: $(wc -l < list) counties" | tee log.txt
-          while read f; do for t in 1 2 3 4 5 6 7 8; do curl -fsSL --retry 5 --retry-delay 10 --retry-all-errors -o "tiger/$f" "https://www2.census.gov/geo/tiger/TIGER$y/ADDRFEAT/$f" && unzip -tqq "tiger/$f" && break; echo "again: $f"; sleep $((t*8)); done; unzip -tqq "tiger/$f"; done < list
+          grep -oE "tl_${y}_${{ matrix.s.fips }}[0-9]{3}_addrfeat.zip" idx.html | sort -u > list; echo "Census $y: $(wc -l < list) counties" | tee -a log.txt
+          while read f; do for t in 1 2 3 4 5 6 7 8; do curl -fsSL --retry 5 --retry-delay 10 --retry-all-errors -o "tiger/$f" "https://www2.census.gov/geo/tiger/TIGER$y/ADDRFEAT/$f" && unzip -tqq "tiger/$f" && break; echo "again: $f"; sleep $((t*8)); done; unzip -tqq "tiger/$f" || { echo "left out: $f" | tee -a log.txt; rm -f "tiger/$f"; }; done < list
           ls -la | tee -a log.txt
       - name: Roads and search
         run: |
