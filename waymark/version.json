@@ -1,1 +1,8 @@
-{"code":1,"name":"1.0","notes":"The first version."}
+{
+ "code": 2,
+ "name": "1.1",
+ "url": "https://raw.githubusercontent.com/SikeItsIke/SikeItsIke.github.io/main/apk/Waymark-1.1.apk",
+ "size": 1702660,
+ "sha256": "8883fa93ca4ab851cf096a684f25668f42a146d8f93451def1be0a14227bf793",
+ "notes": "Just the United States now, and you can type or tap a city or state to download it."
+}
