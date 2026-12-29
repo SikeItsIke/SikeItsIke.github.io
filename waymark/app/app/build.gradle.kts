@@ -12,8 +12,8 @@ android {
         applicationId = "com.ike.waymark"
         minSdk = 26
         targetSdk = 34
-        versionCode = 3
-        versionName = "1.2"
+        versionCode = 4
+        versionName = "1.3"
         // Phones are arm64. The pretend phone used for testing is x86_64.
         ndk { abiFilters += (project.findProperty("abi") as String? ?: "arm64-v8a") }
     }
