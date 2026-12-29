@@ -251,8 +251,8 @@ for full, z, lo, hi, side, p in T:
     # follow bends: split the range along the shape
     d = [0]
     for i in range(1, len(p)): d.append(d[-1] + math.hypot((p[i][0]-p[i-1][0])*.76, p[i][1]-p[i-1][1]))
-    if len(p) > 2 and d[-1] > .003 and abs(hi-lo) > 8:
-        step = max(1, len(p)//6); ks = sorted({0, len(p)-1, *range(0, len(p), step)}); prev = lo
+    if len(p) > 2 and d[-1] > .005 and abs(hi-lo) > 8:
+        step = max(1, len(p)//4); ks = sorted({0, len(p)-1, *range(0, len(p), step)}); prev = lo
         for i, j in zip(ks, ks[1:]):
             h2 = lo + (hi-lo)*d[j]/d[-1]; e = int(h2); e -= (e-lo) % 2
             if j == ks[-1]: e = hi
