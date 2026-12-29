@@ -19,7 +19,7 @@ miss=0
 def words():return ' | '.join(t for t,_,_ in ui())
 def tap(t,part=False,tries=8):
     for _ in range(tries):
-        for w,x,y in ui():
+        for w,x,y in reversed(ui()):
             if w==t or part and t in w:sh(f'shell input tap {x} {y}');print('tap',w);time.sleep(2);return True
         time.sleep(2)
     global miss;miss+=1;shot('missing')
