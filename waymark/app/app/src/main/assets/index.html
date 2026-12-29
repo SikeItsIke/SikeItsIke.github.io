@@ -375,7 +375,7 @@ async function pinDown(s){
   if(!r.length)r=localFind(q).filter(x=>x.x);
   if(!r.length&&online())r=await photon(q,ref()).catch(()=>[]);
   if(!r.length)return null;
-  s.p=r[0].p;const o=saves.find(x=>x.n===s.n&&x.a===s.a);if(o&&(r[0].x)){o.p=s.p;saveSaves()}
+  s.p=r[0].p;const o=saves.find(x=>x.n===s.n&&x.a===s.a);if(o&&r[0].x&&!r[0].about){o.p=s.p;saveSaves()}
   return s;
 }
 const KN={theme:"Theme park",guest:"Guest house",car:"Car shop",golf:"Golf course",sports:"Sports",swimming:"Swimming pool",fitness:"Fitness center",community:"Community center",social:"Social services",nature:"Nature reserve",vending:"Vending machine",picnic:"Picnic area",camp:"Campground",arts:"Arts center",stop:"Stop",beauty:"Beauty shop",mobile:"Phone shop",ice:"Ice cream",variety:"Variety store",fire:"Fire station",slipway:"Boat ramp",yes:""},kindName=k=>!k||["town","area","street"].includes(k)?"":KN[k]??k[0].toUpperCase()+k.slice(1);
