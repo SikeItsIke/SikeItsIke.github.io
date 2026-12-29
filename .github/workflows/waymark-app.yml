@@ -41,7 +41,7 @@ jobs:
           $B/zipalign -p 4 a/*.apk al.apk && $B/apksigner sign --ks t.jks --ks-pass pass:android --out app.apk al.apk
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules; sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
       - uses: reactivecircus/android-emulator-runner@v2
-        with: {api-level: 34, target: google_apis, arch: x86_64, profile: pixel_6, ram-size: 4096M, disk-size: 6000M, emulator-options: '-no-window -gpu swiftshader_indirect -noaudio -no-boot-anim', script: 'python3 -u waymark/try/try.py 2>&1 | tee run.txt'}
+        with: {api-level: 34, target: google_apis, arch: x86_64, profile: pixel_6, ram-size: 4096M, disk-size: 6000M, emulator-options: '-no-window -gpu swiftshader_indirect -noaudio -no-boot-anim', script: 'python3 -u waymark/try/far.py 2>&1 | tee run.txt'}
       - if: always()
         run: |
           mkdir -p o && cp run.txt o/ ; cd o && git init -q -b waymark-try && git add -A && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm try && git push -qf https://x-access-token:${{ github.token }}@github.com/${{ github.repository }} waymark-try
