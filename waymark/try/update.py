@@ -11,5 +11,5 @@ for i in range(14):
     if i<4:shot('update')
     for t in('Update','Install'):
         if t in [a for a,_,_ in ui()]:tap(t)
-    if '1.2' in v():break
+    if '1.3' in v():break
 time.sleep(8);print(sh('logcat -d').decode('utf8','ignore').count('FATAL EXCEPTION'));print('\n'.join(x[:230] for x in sh('logcat -d').decode('utf8','ignore').splitlines() if 'waymark' in x.lower() and any(k in x for k in('ActivityTaskManager','ActivityManager','AndroidRuntime','PackageInstaller','PackageManager')))[-7000:]);print(sh(f'shell am start -n {P}/.MainActivity').decode());time.sleep(20);tap('Settings');shot('after');print(v(),words()[:300])
