@@ -1,0 +1,40 @@
+"""Uses the app on a pretend phone: map, download a square, then search and directions with the internet off."""
+import subprocess as sp,time,re,os,html
+os.makedirs('o',exist_ok=True);n=0
+def sh(c,t=60):
+    try:return sp.run('adb '+c,shell=True,capture_output=True,timeout=t).stdout
+    except sp.TimeoutExpired:print('slow',c);return b''
+def shot(k):
+    global n;n+=1;open(f'o/{n:02d}-{k}.png','wb').write(sh('exec-out screencap -p'))
+def ui():
+    sh('shell uiautomator dump /sdcard/u.xml');x=sh('exec-out cat /sdcard/u.xml').decode('utf8','ignore');o=[]
+    for m in re.finditer(r'<node [^>]*>',x):
+        a=dict(re.findall(r'([\w-]+)="([^"]*)"',m[0]));b=list(map(int,re.findall(r'-?\d+',a.get('bounds','0 0 0 0'))));t=html.unescape(a.get('text') or a.get('content-desc') or '')
+        if t:o.append((t.strip(),(b[0]+b[2])//2,(b[1]+b[3])//2))
+    return o
+def words():return ' | '.join(t for t,_,_ in ui())
+def tap(t,part=False,tries=8):
+    for _ in range(tries):
+        for w,x,y in ui():
+            if w==t or part and t in w:sh(f'shell input tap {x} {y}');print('tap',w);time.sleep(2);return True
+        time.sleep(2)
+    print('NO',t,'IN',words()[:500]);return False
+P='com.ike.waymark'
+print(sh('install -r app.apk',300));sh(f'shell pm grant {P} android.permission.ACCESS_FINE_LOCATION');sh(f'shell pm grant {P} android.permission.ACCESS_COARSE_LOCATION');sh(f'shell pm grant {P} android.permission.POST_NOTIFICATIONS')
+for _ in range(3):sh('emu geo fix -76.3055 40.0379')
+sh('logcat -c');sh(f'shell am start -n {P}/.MainActivity');time.sleep(25)
+sh('emu geo fix -76.3056 40.0380');time.sleep(12);shot('map');print(words()[:400])
+tap('Search here');sh('shell input text "2126%slincoln%shighway%seast%slancaster"');time.sleep(9);shot('search-online');print(words()[:600]);sh('shell input keyevent 4');sh('shell input keyevent 4');time.sleep(2)
+tap('Downloads');shot('downloads');tap('Download a map');time.sleep(15);shot('pick');print(words()[:500]);tap('Download this area');
+for i in range(60):
+    w=words()
+    if i%5==0:print(i,w[:400])
+    if i==2:shot('loading')
+    if 'Show' in w and 'Delete' in w:break
+    time.sleep(5)
+shot('done');print(words()[:500]);print(sh(f'shell run-as {P} ls -la files/maps').decode())
+sh('shell cmd connectivity airplane-mode enable');time.sleep(5)
+tap('Map');time.sleep(4);shot('offline-map');tap('Search here');sh('shell input text "2126%slincoln%shwy%se"');time.sleep(5);shot('offline-search');print(words()[:500])
+tap('2126 Lincoln Highway East',True);time.sleep(4);shot('offline-place');tap('Directions');time.sleep(8);shot('offline-route');print(words()[:500]);tap('Start');time.sleep(6);shot('drive');print(words()[:300])
+tap('End');sh('shell input keyevent 4');time.sleep(2);sh('shell input keyevent 4');tap('Downloads');tap('Delete');tap('Yes, delete it');time.sleep(3);shot('deleted');print(words()[:300]);print(sh(f'shell run-as {P} ls -la files/maps').decode())
+sh('shell cmd connectivity airplane-mode disable');l=sh('logcat -d').decode('utf8','ignore').splitlines();open('o/log.txt','w').write('\n'.join(x for x in l if 'AndroidRuntime' in x or 'chromium' in x or 'waymark' in x.lower())[-60000:])

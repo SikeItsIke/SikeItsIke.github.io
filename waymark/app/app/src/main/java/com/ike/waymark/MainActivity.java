@@ -59,7 +59,7 @@ public class MainActivity extends Activity {
         packs = Packs.get(this);
         packs.listener = () -> { if (ready) runOnUiThread(() -> { if (!isDestroyed()) js("window.packs(" + packs.list() + ")"); }); };
         web = new WebView(this);
-        web.setBackgroundColor(0xFFF2F1EC);
+        web.setBackgroundColor(0xFFF5F3EC);
         web.setOverScrollMode(WebView.OVER_SCROLL_NEVER);
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);

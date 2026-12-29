@@ -238,7 +238,7 @@ for p, z in zip(pois, oz):
     c = p[5] or city.get(z, ''); sub = ', '.join(q for q in (p[4], c) if q); k = (norm(p[0]), round(p[6], 3), round(p[7], 3))
     if k in seen: continue
     seen.add(k); info = json.dumps({a: b for a, b in (('phone', p[9]), ('hours', p[10])) if b}, ensure_ascii=False) if p[9] or p[10] else ''
-    rows.append((p[8]*6, p[0], p[1].split(' ')[0] if ' store' not in p[1] and p[1] not in ('gas station', 'fast food', 'post office', 'train station', 'fire station', 'movie theater', 'charging station') else p[1].replace(' supermarket', ''), sub, p[6], p[7], ' '.join((norm(p[0]), p[1], norm(p[2]), p[3], norm(p[4]), norm(c), z)), info))
+    rows.append((p[8]*6, p[0], re.sub(r'^(cafe|car repair|grocery store) .*$', r'\1', p[1]), sub, p[6], p[7], ' '.join((norm(p[0]), p[1], norm(p[2]), p[3], norm(p[4]), norm(c), z)), info))
 # streets: one per name and zip code
 st = {}
 def street(nm, z): 

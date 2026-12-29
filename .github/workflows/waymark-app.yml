@@ -1,6 +1,6 @@
 name: Waymark app
 on:
-  push: {branches: [main], paths: ['waymark/app/**', '.github/workflows/waymark-app.yml']}
+  push: {branches: [main], paths: ['waymark/app/**', 'waymark/try/**', '.github/workflows/waymark-app.yml']}
   workflow_dispatch:
 permissions: {contents: write}
 concurrency: {group: waymark-app, cancel-in-progress: true}
@@ -21,3 +21,23 @@ jobs:
           mkdir o && cp log.txt o/; cp waymark/app/app/build/outputs/apk/release/*.apk o/ || true
           B=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1); cp $B/lib/apksigner.jar $B/zipalign o/ || true
           cd o && git init -q -b waymark-build && git add -A && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm build && git push -qf https://x-access-token:${{ github.token }}@github.com/${{ github.repository }} waymark-build
+      - uses: actions/upload-artifact@v4
+        with: {name: app, path: waymark/app/app/build/outputs/apk/release/*.apk}
+  try:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with: {name: app, path: a}
+      - name: Sign with a throwaway key, open for inspection, and make the emulator fast
+        run: |
+          B=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1); keytool -genkeypair -keystore t.jks -storepass android -keypass android -alias t -keyalg RSA -validity 99 -dname CN=t
+          $B/zipalign -p 4 a/*.apk al.apk && $B/apksigner sign --ks t.jks --ks-pass pass:android --out app.apk al.apk
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules; sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with: {api-level: 34, target: google_apis, arch: x86_64, profile: pixel_6, ram-size: 4096M, disk-size: 6000M, emulator-options: '-no-window -gpu swiftshader_indirect -noaudio -no-boot-anim', script: 'python3 -u waymark/try/try.py 2>&1 | tee run.txt'}
+      - if: always()
+        run: |
+          mkdir -p o && cp run.txt o/ ; cd o && git init -q -b waymark-try && git add -A && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm try && git push -qf https://x-access-token:${{ github.token }}@github.com/${{ github.repository }} waymark-try

@@ -29,7 +29,7 @@ jobs:
     timeout-minutes: 340
     strategy:
       fail-fast: false
-      max-parallel: 5
+      max-parallel: 8
       matrix: {s: '${{ fromJson(needs.list.outputs.states) }}'}
     env: {GH_TOKEN: '${{ github.token }}', C: '${{ matrix.s.code }}', NAME: '${{ matrix.s.name }}'}
     steps:
@@ -63,16 +63,11 @@ jobs:
           cd w/out && gzip -9 -k roads.bin && gzip -6 -k search.db && python3 ../../waymark/data/index.py $C "${NAME//_/ }" && ls -la | tee -a ../log.txt
           mv tiles.pmtiles $C.tiles; mv search.db.gz $C.search.gz; mv roads.bin.gz $C.roads.gz
           for i in 1 2 3; do gh release upload waymark-maps $C.tiles $C.search.gz $C.roads.gz $C.json --clobber && break; sleep 20; done
-      - name: Leave notes and a test piece on the waymark-test branch
+      - name: Leave the notes on a branch
         if: always()
         run: |
           mkdir -p t && cp w/log.txt t/ || true
-          if [ "$C" = pa ] && [ -f w/out/pa.roads.gz ]; then
-            sudo apt-get install -qq osmium-tool >/dev/null; osmium extract -q -b -76.55,39.85,-75.95,40.25 w/s.osm.pbf -o w/t.osm.pbf
-            (cd w && java -Xmx6g -jar planetiler.jar --osm-path=t.osm.pbf --area=pennsylvania --bounds=-76.55,39.85,-75.95,40.25 --languages=en --output=t.pmtiles --force > /dev/null 2>&1) || true
-            split -b 90M w/out/pa.roads.gz t/roads.gz.; split -b 90M w/out/pa.search.gz t/search.gz.; cp w/t.pmtiles w/out/pa.json t/ || true
-          fi
-          cd t && git init -q -b waymark-test-$C && git add -A && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm test && git push -qf https://x-access-token:$GH_TOKEN@github.com/${{ github.repository }} waymark-test-$C
+          cd t && git init -q -b waymark-test-$C && git add -A && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm log && git push -qf https://x-access-token:$GH_TOKEN@github.com/${{ github.repository }} waymark-test-$C
   index:
     needs: pack
     if: always()
