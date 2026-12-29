@@ -256,10 +256,10 @@ public class MainActivity extends Activity {
                             List<Address> a = g.getFromLocationName(text, 5, Math.max(-90, y - .5), Math.max(-180, x - .5), Math.min(90, y + .5), Math.min(180, x + .5));
                             if (a != null) found.addAll(a);
                         }
-                        if (found.isEmpty()) { List<Address> a = g.getFromLocationName(text, 5, 15, -179.9, 72, -64);
-                            if (a == null || a.isEmpty()) a = g.getFromLocationName(text, 5); if (a != null) found.addAll(a); }
+                        if (found.isEmpty()) { List<Address> a = g.getFromLocationName(text, 8); if (a != null) found.addAll(a); }
                     }
-                } catch (IOException | RuntimeException ignored) { }
+                } catch (IOException | RuntimeException e) { android.util.Log.w("waymark", "address lookup: " + e); }
+                android.util.Log.i("waymark", "address lookup found " + found.size());
                 answer(id, found);
             }).start();
         }

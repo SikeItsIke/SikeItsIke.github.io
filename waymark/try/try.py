@@ -23,7 +23,9 @@ def tap(t,part=False,tries=8):
             if w==t or part and t in w:sh(f'shell input tap {x} {y}');print('tap',w);time.sleep(2);return True
         time.sleep(2)
     global miss;miss+=1;shot('missing')
-    if miss>2:raise SystemExit('gave up')
+    if miss>2:
+        open('o/log.txt','w').write('\n'.join(x for x in sh('logcat -d').decode('utf8','ignore').splitlines() if 'waymark' in x.lower() or 'eocod' in x)[-60000:])
+        raise SystemExit('gave up')
     print('NO',t,'IN',words()[:500]);return False
 P='com.ike.waymark'
 print(sh('install -r app.apk',300));sh(f'shell pm grant {P} android.permission.ACCESS_FINE_LOCATION');sh(f'shell pm grant {P} android.permission.ACCESS_COARSE_LOCATION');sh(f'shell pm grant {P} android.permission.POST_NOTIFICATIONS')
@@ -32,7 +34,7 @@ sh('shell settings put global hide_error_dialogs 1');sh('shell am force-stop com
 if not sh(f'shell pidof {P}').strip():
     shot('dead');print('DEAD');print(sh('logcat -b crash -d').decode('utf8','ignore')[-9000:]);open('o/log.txt','w').write(sh('logcat -d').decode('utf8','ignore')[-400000:]);raise SystemExit
 sh('emu geo fix -76.3056 40.0380');time.sleep(12);shot('map');print(words()[:400])
-tap('Search here');sh('shell input text "2126%slincoln%shighway%seast%slancaster"');time.sleep(9);shot('search-online');print(words()[:600]);tap('Lancaster, PA 17602',True);time.sleep(3);tap('Directions');time.sleep(8);shot('online-route');print(words()[:500]);tap('Back');time.sleep(2);tap('Close');time.sleep(2)
+tap('Search here');sh('shell input text "2126%slincoln%shighway%seast%slancaster"');time.sleep(14);shot('search-online');print(words()[:600]);tap('Lancaster, PA 17602',True);time.sleep(3);tap('Directions');time.sleep(8);shot('online-route');print(words()[:500]);tap('Back');time.sleep(2);tap('Close');time.sleep(2)
 tap('Downloads');shot('downloads');tap('Download a map');time.sleep(12);shot('pick');print(words()[:500]);tap('Type a state or city');sh('shell input text "lititz"');time.sleep(7);shot('type');print(words()[:300]);tap('Lititz Pennsylvania',True);time.sleep(8);shot('city');print(words()[:400]);tap('Download');
 for i in range(60):
     w=words()
