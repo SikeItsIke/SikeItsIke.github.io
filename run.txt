@@ -1,0 +1,26 @@
+b'Serving...\nPerforming Incremental Install\nSuccess\nInstall command complete in 5298 ms\n'
+Starting: Intent { cmp=com.ike.waymark/.MainActivity }
+Status: ok
+LaunchState: COLD
+Activity: com.ike.waymark/.MainActivity
+TotalTime: 2201
+WaitTime: 2223
+Complete
+
+tap Search here
+ hall | Clear | Philadelphia City Hall 1 Penn Square, Philadelphia, Pennsylvania 19107 55 mi | Philadelphia City Hall Gates City Hall Walkways, Philadelphia, Pennsylvania 19110 55 mi | City Hall 1500 Market Street, Philadelphia, Pennsylvania 19107 55 mi | Independence Hall World Heritage Site Philadelphia, Pennsylvania 56 mi | Old City Hall South 5
+tap Philadelphia City Hall Gates City Hall Walkways, Philadelphia, Pennsylvania 19110 55 mi
+tap Directions
+Waymark | Map | Map marker | Map marker | Back | Starting place | Where to | Swap | Drive | Walk | Bike | 1 hr 14 min | 64 mi | Distance | 6:23 PM | Arrive | 1 hr 14 min 64 mi Fastest | 1 hr 21 min 67 mi | 1 hr 30 min 60 mi Shortest | Avoid tolls | Avoid highways | Start | Steps | Times don't include live traffic.
+tap Start
+START | 0.2 mi | Turn left to stay on Creek View Drive | Turn voice off | 1 hr 14 min | 64 mi · arrive 6:23 PM | End
+3 | Turn around | Turn around when you can | Turn voice off | 1 hr 14 min | 64 mi · arrive 6:23 PM | End
+7 | Turn around | Turn around when you can | Turn voice off | 1 hr 14 min | 64 mi · arrive 6:24 PM | End
+15 | 400 ft | Turn right onto Witmer Road | Turn voice off | 1 hr 14 min | 64 mi · arrive 6:24 PM | End
+19 | 0.2 mi | Turn left onto US 30/Lincoln Highway East | Turn voice off | 1 hr 15 min | 65 mi · arrive 6:25 PM | End
+23 | 650 ft | Turn left onto US 30/Lincoln Highway East | Turn voice off | 1 hr 14 min | 65 mi · arrive 6:25 PM | End
+27 | 350 ft | Turn left | Turn voice off | 1 hr 16 min | 65 mi · arrive 6:26 PM | End
+31 | 300 ft | Turn left onto US 30/Lincoln Highway East | Turn voice off | 1 hr 14 min | 65 mi · arrive 6:25 PM | End
+35 | 550 ft | Turn left onto US 30/Lincoln Highway East | Turn voice off | 1 hr 16 min | 65 mi · arrive 6:26 PM | End
+39 
+alive True 0
