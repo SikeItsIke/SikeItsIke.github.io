@@ -1,0 +1,23 @@
+name: Waymark app
+on:
+  push: {branches: [main], paths: ['waymark/app/**', '.github/workflows/waymark-app.yml']}
+  workflow_dispatch:
+permissions: {contents: write}
+concurrency: {group: waymark-app, cancel-in-progress: true}
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with: {distribution: temurin, java-version: '25'}
+      - name: Build
+        run: |
+          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses >/dev/null 2>&1 || true
+          cd waymark/app && chmod +x gradlew && ./gradlew assembleRelease --no-daemon 2>&1 | tee ../../log.txt; exit ${PIPESTATUS[0]}
+      - name: Hand over the unsigned app
+        if: always()
+        run: |
+          mkdir o && cp log.txt o/; cp waymark/app/app/build/outputs/apk/release/*.apk o/ || true
+          B=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1); cp $B/lib/apksigner.jar $B/zipalign o/ || true
+          cd o && git init -q -b waymark-build && git add -A && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm build && git push -qf https://x-access-token:${{ github.token }}@github.com/${{ github.repository }} waymark-build
