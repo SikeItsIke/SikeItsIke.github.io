@@ -32,7 +32,7 @@ sh('shell settings put global hide_error_dialogs 1');sh('shell am force-stop com
 if not sh(f'shell pidof {P}').strip():
     shot('dead');print('DEAD');print(sh('logcat -b crash -d').decode('utf8','ignore')[-9000:]);open('o/log.txt','w').write(sh('logcat -d').decode('utf8','ignore')[-400000:]);raise SystemExit
 sh('emu geo fix -76.3056 40.0380');time.sleep(12);shot('map');print(words()[:400])
-tap('Search here');sh('shell input text "2126%slincoln%shighway%seast%slancaster"');time.sleep(9);shot('search-online');print(words()[:600]);sh('shell input keyevent 4');sh('shell input keyevent 4');time.sleep(2)
+tap('Search here');sh('shell input text "2126%slincoln%shighway%seast%slancaster"');time.sleep(9);shot('search-online');print(words()[:600]);tap('Lancaster, PA 17602',True);time.sleep(3);tap('Directions');time.sleep(8);shot('online-route');print(words()[:500]);tap('Back');time.sleep(2);tap('Close');time.sleep(2)
 tap('Downloads');shot('downloads');tap('Download a map');time.sleep(15);shot('pick');print(words()[:500]);tap('Download this area');
 for i in range(60):
     w=words()
@@ -45,4 +45,12 @@ sh('shell cmd connectivity airplane-mode enable');time.sleep(5)
 tap('Map');time.sleep(4);shot('offline-map');tap('Search here');sh('shell input text "2126%slincoln%shwy%se"');time.sleep(5);shot('offline-search');print(words()[:500])
 tap('2126 Lincoln Highway East',True);time.sleep(4);shot('offline-place');tap('Directions');time.sleep(8);shot('offline-route');print(words()[:500]);tap('Start');time.sleep(6);shot('drive');print(words()[:300])
 tap('End');sh('shell input keyevent 4');time.sleep(2);sh('shell input keyevent 4');tap('Downloads');tap('Delete');tap('Yes, delete it');time.sleep(3);shot('deleted');print(words()[:300]);print(sh(f'shell run-as {P} ls -la files/maps').decode())
-sh('shell cmd connectivity airplane-mode disable');l=sh('logcat -d').decode('utf8','ignore').splitlines();open('o/log.txt','w').write('\n'.join(x for x in l if 'chromium' in x or 'waymark' in x.lower())[-60000:])
+sh('shell cmd connectivity airplane-mode disable');time.sleep(12)
+tap('Download a map');time.sleep(8);sh('shell input tap 540 900');time.sleep(8);shot('state');print(words()[:400]);tap('Download all of Pennsylvania')
+for i in range(80):
+    w=words()
+    if i%6==0:print(i,w[100:400])
+    if i==1:shot('state-loading')
+    if 'Show' in w and 'Delete' in w:break
+    time.sleep(6)
+shot('state-done');sh('shell cmd connectivity airplane-mode enable');time.sleep(4);tap('Map');tap('Search here');sh('shell input text "point%sstate%spark%spittsburgh"');time.sleep(5);print(words()[:500]);tap('Point State Park',True);time.sleep(5);tap('Directions');time.sleep(8);shot('state-route');print(words()[:400]);l=sh('logcat -d').decode('utf8','ignore').splitlines();open('o/log.txt','w').write('\n'.join(x for x in l if 'chromium' in x or 'waymark' in x.lower())[-60000:])

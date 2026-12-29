@@ -540,7 +540,7 @@ function endPick(){mode="map";tab="down";map.setPadding({top:0,bottom:0,left:0,r
 const area=()=>{const W=stage.offsetWidth,H=stage.offsetHeight,bot=($(".sheet")?.offsetHeight||230)+16,top=78,hh=H-bot-top,s=Math.min(W-36,hh);return{x:(W-s)/2,y:top+(hh-s)/2,s}};
 function fitState(s){const a=area(),p=14;map.fitBounds(s.b,{padding:{left:a.x+p,right:a.x+p,top:p,bottom:p},duration:600})}
 function pickTap(e){const s=stateAt([e.lngLat.lng,e.lngLat.lat]);if(!s)return;tapped=s.id;fitState(s)}
-map.on("render",()=>{if(mode==="pick")frame()});map.on("moveend",()=>{if(mode==="pick")settle()});
+map.on("render",()=>{if(mode==="pick")frame()});map.on("moveend",()=>{if(mode==="pick")settle()});map.on("idle",()=>{if(mode==="pick"&&sel&&!sel.full&&!sel.around&&(sel.tries=(sel.tries||0)+1)<4)settle()});
 /** Works out what is lit: a square cut to the shape of the state, or the whole state once it all fits. */
 function frame(){
   const a=area(),nw=map.unproject([a.x,a.y]),se=map.unproject([a.x+a.s,a.y+a.s]),mid=map.unproject([a.x+a.s/2,a.y+a.s/2]);
