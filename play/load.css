@@ -1,0 +1,12 @@
+@font-face{font-family:Archivo;src:url(../img/archivo.woff2) format("woff2");font-weight:100 900;font-stretch:62% 125%;font-display:swap}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;min-height:100dvh;display:grid;place-items:center;padding:24px;background:#1d1613;color:#fff;font:17px/1.5 Archivo,system-ui,sans-serif;text-align:center}
+main{width:min(100%,340px)}
+main img{width:96px;height:96px;border-radius:22px}
+h1{margin:18px 0 22px;font-size:32px;line-height:1.1;font-weight:800;font-stretch:118%;letter-spacing:-.02em}
+.bar{height:8px;border-radius:9px;background:#fff3;overflow:hidden}.bar i{display:block;height:100%;width:100%;border-radius:9px;background:#fff;transform:scaleX(0);transform-origin:0 50%;transition:transform .25s}
+p{margin:14px 0 0;color:#d8cdc7}
+a,button{color:#fff;font:inherit;font-weight:600}
+main a{display:inline-flex;align-items:center;min-height:44px;margin-top:10px}
+button{min-height:50px;padding:0 26px;margin-top:18px;border:0;border-radius:99px;background:#0b7a70;font-weight:700;cursor:pointer}
+[hidden]{display:none!important}
