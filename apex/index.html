@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Play Apex Racing</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="Play Apex Racing in your browser: F1, NASCAR, rally, dirt bikes and Mayhem. No download needed.">
+<meta property="og:title" content="Play Apex Racing"><meta property="og:image" content="https://sikeitsike.github.io/preview.jpg">
+<link rel="icon" href="../img/038964c005.png">
+<style>@font-face{font-family:Archivo;src:url(../img/archivo.woff2) format("woff2");font-weight:100 900;font-stretch:62% 125%;font-display:swap}
+*{box-sizing:border-box}html,body{height:100%;margin:0}
+body{color-scheme:dark;background:#1d1613;color:#fff;font:17px/1.5 Archivo,system-ui,sans-serif}
+main{min-height:100%;display:flex;flex-direction:column;justify-content:flex-end;padding:24px max(5vw,20px,env(safe-area-inset-right)) max(28px,env(safe-area-inset-bottom)) max(5vw,20px,env(safe-area-inset-left));background:linear-gradient(#1d161366,#1d161300 30%,#1d1613f2 78%),url(../preview.jpg) 40% 30%/cover}
+a{color:#fff;min-height:44px;display:inline-flex;align-items:center;margin-bottom:auto;align-self:flex-start;font-weight:600;text-shadow:0 1px 8px #000}
+h1{font-size:clamp(32px,6vw,54px);font-stretch:118%;font-weight:800;letter-spacing:-.02em;line-height:1.05;margin:0}
+p{margin:10px 0 0;max-width:56ch}
+#bar{height:10px;max-width:640px;margin-top:18px;border-radius:9px;background:#fff3;overflow:hidden}#bar i{display:block;height:100%;background:#4fd0c2;border-radius:9px;transform:scaleX(0);transform-origin:0 50%}
+button{font:inherit;font-weight:700;min-height:52px;padding:10px 26px;border:0;border-radius:99px;background:#0b7a70;color:#fff;margin-top:18px;align-self:flex-start;cursor:pointer}[hidden]{display:none!important}
+:focus-visible{outline:3px solid #fff;outline-offset:3px}</style></head>
+<body><main><a href="../#apps">Back to Ike's apps</a><h1>Apex Racing</h1><p id="say" role="status">Loading the game</p><div id="bar" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100"><i></i></div><p id="tip">About 20 MB the first time. After that it opens much faster. On a phone, turn it sideways.</p><button id="again" hidden>Try again</button></main>
+<script>
+/* Plays the newest game page named in apex-racing-updates/version.json, the same file the Android app
+   updates from, so a game update needs no change here. The copy is kept in this browser. */
+(()=>{
+const R='https://raw.githubusercontent.com/SikeItsIke/apex-racing-updates/main/',$=i=>document.getElementById(i),KEY='apex-web';
+const bar=f=>{$('bar').firstChild.style.transform=`scaleX(${f})`;$('bar').setAttribute('aria-valuenow',Math.round(f*100))};
+const store=async()=>{try{return await caches.open(KEY)}catch(e){return null}};
+const good=async(buf,sha)=>{if(!sha||!crypto.subtle)return true;const h=new Uint8Array(await crypto.subtle.digest('SHA-256',buf));return[...h].map(b=>b.toString(16).padStart(2,'0')).join('')===sha};
+const pull=async(w,t)=>{
+  const r=await fetch(R+'app/index.html?v='+w.ver+t,{cache:'no-store'});if(!r.ok)throw 0;
+  const rd=r.body.getReader(),parts=[];let n=0;
+  for(;;){const{done,value}=await rd.read();if(done)break;parts.push(value);n+=value.length;bar(Math.min(.97,n/w.size))}
+  const buf=await new Blob(parts).arrayBuffer();if(!await good(buf,w.sha256))throw 0;return buf};
+const run=async()=>{
+  $('again').hidden=true;$('bar').hidden=$('tip').hidden=false;$('say').textContent='Loading the game';bar(0);
+  try{
+    const c=await store();let w=null,buf=null;
+    try{w=(await(await fetch(R+'version.json?t='+Date.now(),{cache:'no-store'})).json()).web}catch(e){}
+    if(c){const k=(await c.keys())[0];if(k&&(!w||k.url.endsWith('/game-'+w.ver)))buf=await(await c.match(k)).arrayBuffer()}
+    if(!buf){if(!w)throw 0;
+      try{buf=await pull(w,'')}catch(e){bar(0);buf=await pull(w,'&t='+Date.now())}
+      if(c)try{for(const k of await c.keys())await c.delete(k);await c.put(new URL('game-'+w.ver,location.href).href,new Response(buf.slice(0)))}catch(e){}}
+    bar(1);$('say').textContent='Starting';
+    await new Promise(r=>setTimeout(r,60));
+    const html=new TextDecoder().decode(buf).replace('<style>body{margin:0}','<style>html,body{margin:0;background:#1d1613}').replace('<title>Apex kart circuit</title>','<title>Apex Racing</title>');buf=null;
+    document.open();document.write(html);document.close();
+  }catch(e){$('say').textContent="The game couldn't load. Check your internet and try again.";$('bar').hidden=$('tip').hidden=true;$('again').hidden=false}};
+$('again').onclick=run;run();
+})();
+</script></body></html>

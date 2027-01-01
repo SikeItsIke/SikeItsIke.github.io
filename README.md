@@ -7,3 +7,6 @@ so they always give the newest APK listed there. Nothing here needs changing for
 
 Light the Map is hosted here: the APK is in `apk/`, and `lightmap/version.json` names the newest one. Both the
 download button and "Check for updates" in the app read that file, so change it last, after the new APK is in place.
+
+`apex/` plays Apex Racing in the browser. It loads the game page named in `apex-racing-updates/version.json`, so it
+always has the newest version and needs no change for a game update.
