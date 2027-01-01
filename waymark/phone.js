@@ -55,6 +55,12 @@ function census(q){return new Promise(ok=>{
 const UP=new Set('N S E W NE NW SE SW US'.split(' '));
 const title=s=>s.split(' ').map(w=>UP.has(w)?w:/^\d+(ST|ND|RD|TH)$/.test(w)?w.toLowerCase():w.replace(/^(MC)?([A-Z])(.*)$/,(m,c,a,b)=>(c?'Mc':'')+a+b.toLowerCase())).join(' ');
 const reverse=(lat,lng)=>json(`https://photon.komoot.io/reverse?lat=${lat.toFixed(5)}&lon=${lng.toFixed(5)}&limit=1&lang=en`).then(j=>j.features[0]?.properties||null);
+/** Towns from a second service, for when the usual place search doesn't answer. */
+async function spare(q){
+  const[name,...rest]=q.split(','),want=rest.join(' ').trim().toLowerCase(),j=await json('https://geocoding-api.open-meteo.com/v1/search?count=20&language=en&countryCode=US&name='+encodeURIComponent(name.trim()));
+  const st=s=>STATES.find(x=>x.name===s)?.id;
+  return(j.results||[]).filter(r=>!want||r.admin1?.toLowerCase().startsWith(want)||st(r.admin1)===want).slice(0,8).map(r=>({n:r.name,a:[r.admin2&&r.admin2!==r.name?r.admin2:'',r.admin1].filter(Boolean).join(', '),p:[r.longitude,r.latitude],k:'town'}));
+}
 /** "York, Pennsylvania" for where the person or the map is, so a street typed without a town is looked for there. */
 const towns=new Map;
 function town(){
@@ -66,6 +72,7 @@ function town(){
 
 window.App={
   ready(){locate();if(!askTurn)compass();
+    try{const first=photon;photon=(q,...a)=>first(q,...a).catch(()=>spare(q))}catch{}
     // Downloading maps is the one thing a browser can't do, so that page says where it works.
     try{downTab=()=>[h('h1',{},'Downloads'),h('div',{className:'body'},h('div',{className:'wrap sub'},'Saving maps to use with no internet works in the Waymark app for Android.'),h('div',{className:'row wrap'},h('button',{className:'btn main wide',on:()=>{location.href='../#waymark'}},ic('down'),'Get the Android app')))]}catch{}},
   mine:()=>'[]',

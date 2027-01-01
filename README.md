@@ -10,3 +10,12 @@ download button and "Check for updates" in the app read that file, so change it 
 
 `apex/` plays Apex Racing in the browser. It loads the game page named in `apex-racing-updates/version.json`, so it
 always has the newest version and needs no change for a game update.
+
+`roadster/`, `waymark/`, `habit/` and `bible/` are the other four apps in the browser.
+
+- `habit/` and `bible/` open the newest page from `habit-league-updates` and `holy-bible`, so they need no change for an app
+  update. `app.html` in each is a spare for when GitHub can't be reached.
+- `waymark/` opens the page in `waymark/app`. `waymark/phone.js` stands in for the phone (location, voice, address lookup),
+  so a new function in `Bridge` in `MainActivity.java` needs a match there.
+- `roadster/` is a copy of the files inside the APK. Replace it when there is a new APK.
+- `play/load.js` is the loading screen the three of them share.
