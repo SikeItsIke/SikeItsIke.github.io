@@ -2,14 +2,12 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Habit League</title>
-<meta name="description" content="Check off daily habits and compete with your league in your browser. Nothing to install.">
-<meta name="theme-color" content="#0c1233">
-<link rel="icon" href="icon-192.png"><link rel="manifest" href="manifest.webmanifest">
-<meta property="og:title" content="Habit League"><meta property="og:description" content="Check off daily habits and compete with your league in your browser. Nothing to install.">
-<link rel="stylesheet" href="../play/load.css"></head>
-<body style="background:#0c1233"><main>
-<img src="icon-192.png" alt="" width="96" height="96"><h1>Habit League</h1>
-<div class="bar"><i id="bar"></i></div><p id="say" role="status">Loading</p>
-<div id="bad" hidden><p>It didn't load. Check your internet and try again.</p><button type="button" id="again">Try again</button></div>
-<a href="../#try">Back to Ike's apps</a>
-</main><script src="../play/load.js" data-page="https://raw.githubusercontent.com/SikeItsIke/habit-league-updates/main/app/index.html" data-spare="app.html" data-swap="[[&quot;&lt;button type=\&quot;button\&quot; id=\&quot;aswap\&quot;&gt;&quot;, &quot;&lt;button type=\&quot;button\&quot; id=\&quot;aswap\&quot; style=\&quot;color:var(--ink)\&quot;&gt;&quot;]]"></script></body></html>
+<meta name="description" content="Get Habit League for Android and join your league.">
+<link rel="icon" href="icon-192.png">
+<!-- Habit League no longer runs in the browser. This page stays because the app's invite links point to it, with the invite code after the #. -->
+<style>body{margin:0;min-height:100vh;display:grid;place-content:center;justify-items:center;gap:14px;padding:24px;box-sizing:border-box;text-align:center;color-scheme:dark;background:#0c1233;color:#fff;font:17px/1.5 system-ui,sans-serif}img{border-radius:22px}h1{margin:0;font-size:32px;line-height:1.1}p{margin:0;max-width:34ch}b{display:block;font-size:40px;letter-spacing:.1em;overflow-wrap:anywhere}.g{background:#d61f3a;color:#fff;border-radius:99px;padding:0 26px;min-height:48px;display:inline-flex;align-items:center;font-weight:700;text-decoration:none}[hidden]{display:none}</style></head>
+<body><img src="icon-192.png" alt="" width="96" height="96"><h1>Habit League</h1>
+<div id="inv" hidden><p>You're invited to a league. Open the app and enter this invite code:</p><b id="code"></b></div>
+<p>Habit League runs in the Android app.</p><a class="g" href="/#try">Get Habit League</a>
+<script>const c=location.hash.slice(1).toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,12);if(c){document.getElementById('code').textContent=c;document.getElementById('inv').hidden=false}</script>
+</body></html>
